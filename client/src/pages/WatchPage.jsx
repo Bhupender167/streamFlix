@@ -1,0 +1,515 @@
+import { useEffect, useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Info,
+  Plus,
+  Check,
+  SkipBack,
+  SkipForward,
+  Subtitles,
+  Tv,
+  Film,
+  ChevronDown,
+  Play,
+  MonitorPlay,
+} from 'lucide-react';
+import api, { getStreamEmbedUrl, getBackdropUrl } from '../utils/api';
+import { useAuth } from '../context/AuthContext';
+import { useInfoModal } from '../context/InfoModalContext';
+
+export default function WatchPage() {
+  const { mediaType, id, season = '1', episode = '1' } = useParams();
+  const navigate = useNavigate();
+  const { recordWatch, isInMyList, toggleMyList } = useAuth();
+  const { openInfo } = useInfoModal();
+
+  const safeType =
+    mediaType === 'tv' ? 'tv' : mediaType === 'anime' ? 'anime' : 'movie';
+  const currentSeason = Number(season) || 1;
+  const currentEpisode = Number(episode) || 1;
+
+  const [details, setDetails] = useState(null);
+  const [episodes, setEpisodes] = useState([]);
+  const [selectedSeason, setSelectedSeason] = useState(currentSeason);
+  const [playerMode, setPlayerMode] = useState('stream');
+  const [showSubInput, setShowSubInput] = useState(false);
+  const [subtitleDraft, setSubtitleDraft] = useState('');
+  const [subtitleUrl, setSubtitleUrl] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [playerLoading, setPlayerLoading] = useState(true);
+  const [showForceReveal, setShowForceReveal] = useState(false);
+
+  const playerSrc = getStreamEmbedUrl(safeType, id, currentSeason, currentEpisode, subtitleUrl);
+
+  useEffect(() => {
+    setPlayerLoading(true);
+    setShowForceReveal(false);
+    const hintTimer = setTimeout(() => setShowForceReveal(true), 4500);
+    const maxTimer = setTimeout(() => setPlayerLoading(false), 18000);
+    return () => {
+      clearTimeout(hintTimer);
+      clearTimeout(maxTimer);
+    };
+  }, [playerSrc, playerMode]);
+
+  // Load details and record watch history to MongoDB
+  useEffect(() => {
+    let cancelled = false;
+    setSelectedSeason(currentSeason);
+
+    const initWatch = async () => {
+      setLoading(true);
+      try {
+        const { data } =
+          safeType === 'anime'
+            ? await api.get(`/anilist/details/${id}`)
+            : await api.get(`/tmdb/details/${safeType}/${id}`);
+        if (cancelled) return;
+        setDetails(data);
+
+        let epTitle = '';
+        if (safeType === 'anime') {
+          const eps = data.episodes || [];
+          setEpisodes(eps);
+          const found = eps.find((e) => e.episodeNumber === currentEpisode);
+          epTitle = found?.name || `Episode ${currentEpisode}`;
+        } else if (safeType === 'tv') {
+          try {
+            const seasonRes = await api.get(`/tmdb/tv/${id}/season/${currentSeason}`);
+            if (!cancelled) {
+              const eps = seasonRes.data.episodes || [];
+              setEpisodes(eps);
+              const found = eps.find((e) => e.episodeNumber === currentEpisode);
+              epTitle = found?.name || '';
+            }
+          } catch {
+            // ignore
+          }
+        }
+
+        await recordWatch({
+          tmdbId: Number(id),
+          mediaType: safeType,
+          title: data.title,
+          posterPath: data.posterPath,
+          backdropPath: data.backdropPath,
+          voteAverage: data.voteAverage,
+          releaseDate: data.releaseDate,
+          genres: (data.genres || [])
+            .map((g) => (typeof g === 'string' ? g : g?.name))
+            .filter(Boolean),
+          season: currentSeason,
+          episode: currentEpisode,
+          episodeTitle: epTitle,
+          progressPercent: safeType === 'tv' || safeType === 'anime' ? 35 : 25,
+          durationWatchedSeconds: 120,
+          logEvent: true,
+        });
+      } catch (err) {
+        console.error('Watch init failed:', err);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    initWatch();
+    return () => {
+      cancelled = true;
+    };
+  }, [safeType, id, currentSeason, currentEpisode]);
+
+  // Load episodes when user switches season dropdown inside player
+  useEffect(() => {
+    if (safeType !== 'tv') return;
+    let cancelled = false;
+    api
+      .get(`/tmdb/tv/${id}/season/${selectedSeason}`)
+      .then(({ data }) => {
+        if (!cancelled) setEpisodes(data.episodes || []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [safeType, id, selectedSeason]);
+
+  const inList = details ? isInMyList(details.id, safeType) : false;
+
+  const goEpisode = (s, e) => {
+    if (safeType === 'anime') {
+      navigate(`/watch/anime/${id}/${e}`);
+    } else {
+      navigate(`/watch/tv/${id}/${s}/${e}`);
+    }
+  };
+
+  const applySubtitle = (e) => {
+    e.preventDefault();
+    setSubtitleUrl(subtitleDraft.trim());
+    setShowSubInput(false);
+  };
+
+  const currentEpObj = episodes.find((e) => e.episodeNumber === currentEpisode);
+  const maxEpInSeason = episodes.length || 1;
+
+  return (
+    <div className="min-h-screen bg-[#0c0c0c] text-white flex flex-col">
+      {/* Top Player Control Bar */}
+      <div className="px-4 md:px-8 py-3.5 bg-[#141414] border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 text-xs sm:text-sm font-medium transition cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back
+          </button>
+
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded text-white ${
+                  safeType === 'anime' ? 'bg-purple-600' : 'bg-[#E50914]'
+                }`}
+              >
+                {safeType === 'tv' || safeType === 'anime' ? (
+                  <Tv className="w-3 h-3" />
+                ) : (
+                  <Film className="w-3 h-3" />
+                )}
+                {safeType === 'anime'
+                  ? `Anime • Ep ${currentEpisode}`
+                  : safeType === 'tv'
+                  ? `S${currentSeason} : E${currentEpisode}`
+                  : 'Movie'}
+              </span>
+              <h1 className="text-sm sm:text-base font-bold truncate">
+                {details?.title || 'Loading title...'}
+              </h1>
+            </div>
+            {currentEpObj && (
+              <p className="text-xs text-zinc-400 truncate mt-0.5">{currentEpObj.name}</p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Player Mode Switcher (no external URLs exposed) */}
+          <div className="flex items-center gap-1.5 bg-zinc-900 border border-white/15 rounded px-2.5 py-1.5">
+            <MonitorPlay className="w-3.5 h-3.5 text-zinc-400" />
+            <select
+              value={playerMode}
+              onChange={(e) => setPlayerMode(e.target.value)}
+              className="bg-transparent text-xs text-zinc-200 outline-none cursor-pointer"
+              title="Player Mode"
+            >
+              <option value="stream" className="bg-zinc-900">
+                HD Stream
+              </option>
+              {details?.videos?.[0]?.key && (
+                <option value="trailer" className="bg-zinc-900">
+                  Official Trailer
+                </option>
+              )}
+            </select>
+          </div>
+
+          <button
+            onClick={() => setShowSubInput((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-medium transition cursor-pointer ${
+              subtitleUrl
+                ? 'bg-[#E50914]/20 border-[#E50914]/60 text-white'
+                : 'bg-zinc-800 hover:bg-zinc-700 border-white/10 text-zinc-200'
+            }`}
+            title="Load custom subtitle JSON"
+          >
+            <Subtitles className="w-3.5 h-3.5" />
+            CC
+          </button>
+
+          {(safeType === 'tv' || safeType === 'anime') && (
+            <div className="flex items-center gap-1.5">
+              <button
+                disabled={currentEpisode <= 1}
+                onClick={() => goEpisode(currentSeason, currentEpisode - 1)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-xs font-medium transition cursor-pointer"
+              >
+                <SkipBack className="w-3.5 h-3.5" />
+                Prev
+              </button>
+              <button
+                onClick={() => {
+                  if (currentEpisode < maxEpInSeason) {
+                    goEpisode(currentSeason, currentEpisode + 1);
+                  } else if (
+                    safeType === 'tv' &&
+                    details?.seasons?.some((s) => s.seasonNumber === currentSeason + 1)
+                  ) {
+                    goEpisode(currentSeason + 1, 1);
+                  }
+                }}
+                disabled={safeType === 'anime' && currentEpisode >= maxEpInSeason}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-white text-black hover:bg-zinc-200 disabled:opacity-40 text-xs font-bold transition cursor-pointer"
+              >
+                Next Ep
+                <SkipForward className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {details && (
+            <>
+              <button
+                onClick={() => toggleMyList(details)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-xs font-medium cursor-pointer"
+              >
+                {inList ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Plus className="w-3.5 h-3.5" />}
+                {inList ? 'Saved' : 'My List'}
+              </button>
+              <button
+                onClick={() => openInfo(safeType, id)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-xs font-medium cursor-pointer"
+              >
+                <Info className="w-3.5 h-3.5" />
+                Info Panel
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Optional Custom Subtitle JSON Bar */}
+      {showSubInput && (
+        <form
+          onSubmit={applySubtitle}
+          className="px-4 md:px-8 py-3 bg-[#191919] border-b border-white/10 flex flex-wrap items-center gap-2.5"
+        >
+          <span className="text-xs text-zinc-400 font-medium">Custom Subtitles JSON URL:</span>
+          <input
+            type="url"
+            value={subtitleDraft}
+            onChange={(e) => setSubtitleDraft(e.target.value)}
+            placeholder="https://example.com/subtitles.json"
+            className="flex-1 min-w-[220px] px-3 py-1.5 rounded bg-zinc-900 border border-white/15 focus:border-[#E50914] text-xs text-white outline-none"
+          />
+          <button
+            type="submit"
+            className="px-3.5 py-1.5 rounded bg-[#E50914] hover:bg-[#f6121d] text-xs font-semibold text-white cursor-pointer"
+          >
+            Apply
+          </button>
+          {subtitleUrl && (
+            <button
+              type="button"
+              onClick={() => {
+                setSubtitleDraft('');
+                setSubtitleUrl('');
+                setShowSubInput(false);
+              }}
+              className="px-3 py-1.5 rounded bg-zinc-800 text-xs text-zinc-300 cursor-pointer"
+            >
+              Clear
+            </button>
+          )}
+        </form>
+      )}
+
+      {/* Main Cinema Player */}
+      <div className="w-full bg-black flex justify-center">
+        <div className="w-full max-w-[1440px] aspect-video bg-black relative overflow-hidden">
+          {playerMode === 'trailer' && details?.videos?.[0]?.key ? (
+            <iframe
+              key={`yt-${details.videos[0].key}`}
+              src={`https://www.youtube.com/embed/${details.videos[0].key}?autoplay=1&rel=0`}
+              title={`${details.title} Trailer`}
+              className="w-full h-full border-0"
+              onLoad={() => setTimeout(() => setPlayerLoading(false), 250)}
+              allowFullScreen
+              allow="autoplay; fullscreen; encrypted-media"
+            />
+          ) : (
+            <iframe
+              key={playerSrc}
+              src={playerSrc}
+              title={details?.title || 'StreamFlix Player'}
+              className="w-full h-full border-0"
+              onLoad={() => setTimeout(() => setPlayerLoading(false), 350)}
+              allowFullScreen
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+              referrerPolicy="origin"
+            />
+          )}
+
+          {/* Cinematic Stream Loader Overlay */}
+          <div
+            className={`absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0a0a0a] transition-opacity duration-500 ${
+              playerLoading ? 'opacity-100' : 'opacity-0 pointer-events-none'
+            }`}
+          >
+            {details?.backdropPath && (
+              <img
+                src={getBackdropUrl(details.backdropPath, 'w1280')}
+                alt=""
+                className="absolute inset-0 w-full h-full object-cover opacity-25 blur-md scale-105"
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-black/80" />
+
+            <div className="relative z-10 flex flex-col items-center text-center px-4 sm:px-6 max-w-md">
+              {/* Glowing Multi-Ring Netflix Spinner */}
+              <div className="relative w-14 h-14 sm:w-24 sm:h-24 mb-2.5 sm:mb-6 flex items-center justify-center">
+                <div className="absolute inset-0 rounded-full bg-[#E50914]/25 blur-xl animate-pulse" />
+                <div className="absolute inset-0 rounded-full border-[2.5px] sm:border-[3px] border-white/10" />
+                <div className="absolute inset-0 rounded-full border-[2.5px] sm:border-[3px] border-transparent border-t-[#E50914] border-r-[#E50914]/70 animate-spin" />
+                <div
+                  className="absolute inset-1.5 sm:inset-2.5 rounded-full border-[2px] sm:border-[2.5px] border-transparent border-b-white/80 border-l-white/40 animate-spin"
+                  style={{ animationDirection: 'reverse', animationDuration: '1.1s' }}
+                />
+                <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-full bg-[#E50914] shadow-lg shadow-[#E50914]/50 flex items-center justify-center">
+                  <Play className="w-3 h-3 sm:w-4 sm:h-4 fill-white text-white ml-0.5" />
+                </div>
+              </div>
+
+              <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.2em] sm:tracking-[0.25em] text-[#ff4d56] mb-1">
+                {playerMode === 'trailer' ? 'Loading Trailer' : 'Preparing Stream'}
+              </p>
+              <h3 className="text-sm sm:text-xl font-bold text-white truncate max-w-[260px] sm:max-w-full">
+                {details?.title || 'StreamFlix Cinema'}
+              </h3>
+              {(safeType === 'tv' || safeType === 'anime') && (
+                <p className="text-[11px] sm:text-xs text-zinc-300 mt-0.5 line-clamp-1">
+                  {safeType === 'anime'
+                    ? `Episode ${currentEpisode}`
+                    : `Season ${currentSeason} • Episode ${currentEpisode}`}
+                  {currentEpObj?.name ? ` — ${currentEpObj.name}` : ''}
+                </p>
+              )}
+
+              {/* Shimmer Progress Bar */}
+              <div className="w-40 sm:w-56 h-1 bg-white/10 rounded-full overflow-hidden mt-3 sm:mt-5">
+                <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-[#b20710] via-[#E50914] to-[#ff6b72] animate-cinema-shimmer" />
+              </div>
+
+              <p className="hidden sm:block text-xs text-zinc-400 mt-3">
+                Connecting to HD stream server...
+              </p>
+
+              {showForceReveal && (
+                <button
+                  type="button"
+                  onClick={() => setPlayerLoading(false)}
+                  className="mt-2.5 sm:mt-4 px-3.5 sm:px-4 py-1 sm:py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] sm:text-xs text-zinc-200 transition cursor-pointer"
+                >
+                  Show Player
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Info & Episode Selector Below Player */}
+      <div className="max-w-[1440px] w-full mx-auto px-4 md:px-8 py-6 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#161616] border border-white/10 rounded-xl p-5">
+          <div className="space-y-1">
+            <h2 className="text-sm font-bold text-white">
+              {details?.title || 'Now Playing'}
+              {safeType === 'tv' && ` — Season ${currentSeason}, Episode ${currentEpisode}`}
+              {safeType === 'anime' && ` — Episode ${currentEpisode}`}
+            </h2>
+            {details && (
+              <p className="text-sm text-zinc-300 max-w-3xl line-clamp-2">{details.overview}</p>
+            )}
+          </div>
+          {details && (
+            <button
+              onClick={() => openInfo(safeType, id)}
+              className="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded bg-[#E50914] hover:bg-[#f6121d] text-white text-xs font-bold transition cursor-pointer"
+            >
+              <Info className="w-4 h-4" />
+              View Cast, Trailers &amp; Similar
+            </button>
+          )}
+        </div>
+
+        {/* TV / Anime Episodes Quick Selector */}
+        {((safeType === 'tv' && details?.seasons?.length > 0) ||
+          (safeType === 'anime' && episodes.length > 0)) && (
+          <div className="bg-[#161616] border border-white/10 rounded-xl p-5">
+            <div className="flex items-center justify-between gap-4 mb-4">
+              <h2 className="text-lg font-bold text-white">
+                {safeType === 'anime' ? `Episodes (${episodes.length})` : 'Seasons & Episodes'}
+              </h2>
+              {safeType === 'tv' && details?.seasons?.length > 0 && (
+                <div className="relative">
+                  <select
+                    value={selectedSeason}
+                    onChange={(e) => setSelectedSeason(Number(e.target.value))}
+                    className="appearance-none bg-[#242424] border border-white/20 text-white text-sm font-semibold px-4 py-2 pr-9 rounded cursor-pointer outline-none focus:border-[#E50914]"
+                  >
+                    {details.seasons.map((s) => (
+                      <option key={s.id} value={s.seasonNumber}>
+                        {s.name} ({s.episodeCount} eps)
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-zinc-300 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              )}
+            </div>
+
+            {loading && episodes.length === 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {[1, 2, 3].map((n) => (
+                  <div key={n} className="h-24 bg-zinc-800 rounded-lg animate-pulse" />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[520px] overflow-y-auto pr-1">
+                {episodes.map((ep) => {
+                  const isCurrent =
+                    (safeType === 'anime' || selectedSeason === currentSeason) &&
+                    ep.episodeNumber === currentEpisode;
+                  return (
+                    <button
+                      key={ep.id}
+                      onClick={() => goEpisode(selectedSeason, ep.episodeNumber)}
+                      className={`text-left flex items-center gap-3 p-2.5 rounded-lg border transition cursor-pointer ${
+                        isCurrent
+                          ? 'bg-[#E50914]/15 border-[#E50914]'
+                          : 'bg-zinc-900/70 border-white/5 hover:border-white/25'
+                      }`}
+                    >
+                      <div className="relative w-28 aspect-video rounded overflow-hidden bg-zinc-800 shrink-0">
+                        <img
+                          src={
+                            ep.stillPath
+                              ? getBackdropUrl(ep.stillPath, 'w300')
+                              : getBackdropUrl(details.backdropPath, 'w300')
+                          }
+                          alt={ep.name}
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
+                          <Play className="w-4 h-4 fill-white text-white" />
+                        </div>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-bold text-[#ff5a62]">
+                          Episode {ep.episodeNumber} {isCurrent ? '• Playing' : ''}
+                        </p>
+                        <p className="text-xs font-semibold text-white truncate">{ep.name}</p>
+                        <p className="text-[11px] text-zinc-400 line-clamp-1">{ep.overview}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
