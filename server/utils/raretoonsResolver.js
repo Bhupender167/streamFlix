@@ -356,7 +356,7 @@ const findBestHub = async ({ titles, wantMovie, targetSeason }) => {
   return scoreHubCandidates(pool, queryTokens, wantMovie, targetSeason);
 };
 
-const parseHubZippers = async (hubUrl, episodeNum, isMovie, trace = null) => {
+const parseHubZippers = async (hubUrl, episodeNum, isMovie) => {
   const cached = hubCache.get(hubUrl);
   let html = cached && cached.expiresAt > Date.now() ? cached.html : null;
 
@@ -364,7 +364,6 @@ const parseHubZippers = async (hubUrl, episodeNum, isMovie, trace = null) => {
     const resp = await chromeFetch(hubUrl, {
       headers: { 'User-Agent': UA, Referer: `${SITE}/` },
     });
-    if (trace) trace.push(`hub_http:${resp.status}`);
     if (!resp.ok) {
       console.warn('[AnimeHLS] hub status:', resp.status);
       return [];
@@ -372,8 +371,6 @@ const parseHubZippers = async (hubUrl, episodeNum, isMovie, trace = null) => {
     html = await resp.text();
     pruneMap(hubCache, 150);
     hubCache.set(hubUrl, { html, expiresAt: Date.now() + HUB_TTL_MS });
-  } else if (trace) {
-    trace.push('hub_http:cache');
   }
 
   const epAnchors = [...html.matchAll(/Episode\s*0*(\d{1,4})\b/gi)].map((m) => ({
@@ -443,10 +440,9 @@ const parseHubZippers = async (hubUrl, episodeNum, isMovie, trace = null) => {
     .sort((a, b) => (LANG_PRIORITY[a.lang] ?? 50) - (LANG_PRIORITY[b.lang] ?? 50));
 };
 
-const walkZipperToMaster = async (zipperUrl, trace = null) => {
+const walkZipperToMaster = async (zipperUrl) => {
   const cached = hlsCache.get(zipperUrl);
   if (cached && cached.expiresAt > Date.now()) {
-    if (trace) trace.push('walk:cache');
     return cached.masterUrl;
   }
 
@@ -463,7 +459,6 @@ const walkZipperToMaster = async (zipperUrl, trace = null) => {
         ...(cookie ? { Cookie: cookie } : {}),
       },
     });
-    if (trace) trace.push(`hop${hop}:${resp.status}`);
     const setCookies = resp.headers.getSetCookie?.() || [];
     if (setCookies.length) {
       cookie = setCookies.map((c) => c.split(';')[0]).join('; ');
@@ -485,7 +480,6 @@ const walkZipperToMaster = async (zipperUrl, trace = null) => {
   }
 
   if (!embedUrl) {
-    if (trace) trace.push('walk:no_embed');
     console.warn('[AnimeHLS] walk returned no player embed');
     return null;
   }
@@ -493,7 +487,6 @@ const walkZipperToMaster = async (zipperUrl, trace = null) => {
   const embedResp = await chromeFetch(embedUrl, {
     headers: { 'User-Agent': UA, Referer: current },
   });
-  if (trace) trace.push(`embed:${embedResp.status}`);
   if (!embedResp.ok) {
     console.warn('[AnimeHLS] player embed status:', embedResp.status);
     return null;
@@ -502,45 +495,35 @@ const walkZipperToMaster = async (zipperUrl, trace = null) => {
   const blobMatch = embedHtml.match(
     /_juicycodes\(\s*((?:"[A-Za-z0-9+/=_-]+"\s*\+\s*)+"[A-Za-z0-9+/=_-]+")\s*\)/
   );
-  if (!blobMatch) {
-    if (trace) trace.push('embed:no_blob');
-    return null;
-  }
+  if (!blobMatch) return null;
 
   const blob = [...blobMatch[1].matchAll(/"([A-Za-z0-9+/=_-]*)"/g)].map((m) => m[1]).join('');
   const decoded = juicyDecode(blob);
   const masterMatch = decoded.match(/"file":"(https:[^"]+\.m3u8)"/);
-  if (!masterMatch) {
-    if (trace) trace.push('embed:no_master');
-    return null;
-  }
+  if (!masterMatch) return null;
 
   const masterUrl = masterMatch[1].replace(/\\\//g, '/');
 
   const checkResp = await chromeFetch(masterUrl, {
     headers: { 'User-Agent': UA, Referer: ARGON_REFERER },
   });
-  if (trace) trace.push(`master:${checkResp.status}`);
   if (!checkResp.ok) {
     console.warn('[AnimeHLS] master verify status:', checkResp.status);
     return null;
   }
   const checkBody = await checkResp.text();
-  if (!checkBody.includes('#EXTM3U')) {
-    if (trace) trace.push('master:invalid_m3u8');
-    return null;
-  }
+  if (!checkBody.includes('#EXTM3U')) return null;
 
   pruneMap(hlsCache, 300);
   hlsCache.set(zipperUrl, { masterUrl, expiresAt: Date.now() + HLS_TTL_MS });
   return masterUrl;
 };
 
-export const resolveRaretoonsStreams = async ({ anilistId, episode = 1, lang = 'all', title = '', trace = null }) => {
+export const resolveRaretoonsStreams = async ({ anilistId, episode = 1, lang = 'all', title = '' }) => {
   try {
+    const addonBase = (process.env.RARETOONS_ADDON_URL || '').trim().replace(/\/+$/, '');
     const meta = await fetchAniListMeta(anilistId);
     const candidateTitles = [title, meta?.english, meta?.romaji].filter(Boolean);
-    if (trace) trace.push(`titles:${candidateTitles.length}`);
     if (candidateTitles.length === 0) return [];
 
     const wantMovie = meta?.format === 'MOVIE';
@@ -553,13 +536,41 @@ export const resolveRaretoonsStreams = async ({ anilistId, episode = 1, lang = '
       }
     }
 
+    if (addonBase) {
+      try {
+        const params = new URLSearchParams({
+          source: 'raretoons',
+          title: candidateTitles[0],
+          episode: String(Number(episode) || 1),
+        });
+        if (!wantMovie) params.set('season', String(targetSeason));
+        const addonResp = await fetch(`${addonBase}/find?${params.toString()}`, {
+          signal: AbortSignal.timeout(9000),
+          headers: { Accept: 'application/json' },
+        });
+        if (addonResp.ok) {
+          const addonData = await addonResp.json();
+          const hlsItems = (addonData?.results || [])
+            .filter((r) => r?.url && r?.kind === 'hls' && matchesLanguageFilter(r.lang || 'Hindi', lang));
+          const byAddonLang = new Map();
+          for (const item of hlsItems) {
+            const label = normalizeLangLabel(item.lang || 'Hindi');
+            if (!byAddonLang.has(label) && byAddonLang.size < 4) {
+              byAddonLang.set(label, { lang: label, masterUrl: item.url });
+            }
+          }
+          if (byAddonLang.size > 0) return [...byAddonLang.values()];
+        }
+      } catch {
+        // fallback to direct resolver
+      }
+    }
+
     const hub = await findBestHub({ titles: candidateTitles, wantMovie, targetSeason });
-    if (trace) trace.push(hub ? 'hub:matched' : 'hub:none');
     if (!hub) return [];
 
-    const rows = await parseHubZippers(hub.url, Number(episode) || 1, wantMovie, trace);
+    const rows = await parseHubZippers(hub.url, Number(episode) || 1, wantMovie);
     const filtered = rows.filter((r) => matchesLanguageFilter(r.lang, lang));
-    if (trace) trace.push(`rows:${rows.length},filtered:${filtered.length}`);
     if (filtered.length === 0) return [];
 
     const byLang = new Map();
@@ -572,14 +583,13 @@ export const resolveRaretoonsStreams = async ({ anilistId, episode = 1, lang = '
     const resolved = await Promise.all(
       [...byLang.values()].map(async (item) => {
         try {
-          const masterUrl = await walkZipperToMaster(item.zipperUrl, trace);
+          const masterUrl = await walkZipperToMaster(item.zipperUrl);
           if (!masterUrl) return null;
           return {
             lang: item.lang,
             masterUrl,
           };
-        } catch (e) {
-          if (trace) trace.push(`walk_err:${e.message}`);
+        } catch {
           return null;
         }
       })
@@ -587,7 +597,6 @@ export const resolveRaretoonsStreams = async ({ anilistId, episode = 1, lang = '
 
     return resolved.filter(Boolean);
   } catch (error) {
-    if (trace) trace.push(`err:${error.message}`);
     console.warn('[AnimeHLS] Resolve skipped:', error.message);
     return [];
   }
