@@ -43,7 +43,16 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(compression());
+app.use(
+  compression({
+    filter: (req, res) => {
+      if (req.path.startsWith('/api/stream/hls')) {
+        return false;
+      }
+      return compression.filter(req, res);
+    },
+  })
+);
 
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
   .split(',')
@@ -82,6 +91,7 @@ const apiLimiter = rateLimit({
   max: 400,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.path.startsWith('/stream/hls'),
   message: { message: 'Too many requests, please try again shortly.' },
 });
 
