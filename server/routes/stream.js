@@ -17,6 +17,36 @@ const TOKEN_KEY = crypto
   .update(process.env.JWT_SECRET || 'streamflix_embed_token_secret_2026')
   .digest();
 
+const OLLY_ORIGIN = 'https://ollyembed.pages.dev';
+
+const rewriteBackupEmbedHtml = (rawHtml, routePath) => {
+  let html = String(rawHtml || '');
+  html = html.replace(
+    /<span\s+class="overlay-brand"[^>]*>(?:(?!<span\b)[\s\S]|<span\b[^>]*>[\s\S]*?<\/span>)*<\/span>/gi,
+    ''
+  );
+  html = html.replace(/OLLYEMBED\s+LOADED/gi, 'STREAM LOADED');
+  html = html.replace(/Olly<span>\s*Embed\s*<\/span>/gi, 'StreamFlix');
+  html = html.replace(/Olly\s*Embed(?!\.pages\.dev)/gi, 'StreamFlix');
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, '<title>StreamFlix Player</title>');
+  html = html.replace(/(href|src)=(["'])\/(?!\/)([^"']*)\2/gi, `$1=$2${OLLY_ORIGIN}/$3$2`);
+
+  const injection = `<style id="sf-embed-clean">
+.overlay-brand,.overlay-brand *,.loader-text,#playerHomeBtn,.navbar,footer,.footer{display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}
+body{background:#000!important;}
+</style>
+<script>
+(function(){try{var p=${JSON.stringify(routePath)};if(p&&!window.location.hash){window.location.hash='#'+p;}document.addEventListener('DOMContentLoaded',function(){if(document.body)document.body.classList.add('is-embedded');});}catch(e){}})();
+</script>`;
+
+  if (/<\/head>/i.test(html)) {
+    html = html.replace(/<\/head>/i, `${injection}\n</head>`);
+  } else {
+    html = `${injection}\n${html}`;
+  }
+  return html;
+};
+
 const feedClient = axios.create({
   baseURL: 'https://vidsrc.mov/vapi',
   timeout: 8000,
@@ -142,36 +172,36 @@ router.get('/servers', async (req, res) => {
     const candidates = [];
 
     if (mediaType === 'movie') {
+      const primaryBase = `https://vidsrc.mov/embed/movie/${cleanId}`;
+      const primaryUrl = subInfo
+        ? `${primaryBase}?sub.info=${encodeURIComponent(subInfo)}`
+        : primaryBase;
+      candidates.push({
+        url: primaryUrl,
+        audio: 'HD',
+        supportsSubtitles: true,
+      });
+
       candidates.push({
         url: `https://ollyembed.pages.dev/movie/${cleanId}`,
         audio: 'HD',
         supportsSubtitles: false,
       });
-
-      const backupBase = `https://vidsrc.mov/embed/movie/${cleanId}`;
-      const backupUrl = subInfo
-        ? `${backupBase}?sub.info=${encodeURIComponent(subInfo)}`
-        : backupBase;
+    } else if (mediaType === 'tv') {
+      const primaryBase = `https://vidsrc.mov/embed/tv/${cleanId}/${season}/${episode}`;
+      const primaryUrl = subInfo
+        ? `${primaryBase}?sub.info=${encodeURIComponent(subInfo)}`
+        : primaryBase;
       candidates.push({
-        url: backupUrl,
+        url: primaryUrl,
         audio: 'HD',
         supportsSubtitles: true,
       });
-    } else if (mediaType === 'tv') {
+
       candidates.push({
         url: `https://ollyembed.pages.dev/tv/${cleanId}/${season}/${episode}`,
         audio: 'HD',
         supportsSubtitles: false,
-      });
-
-      const backupBase = `https://vidsrc.mov/embed/tv/${cleanId}/${season}/${episode}`;
-      const backupUrl = subInfo
-        ? `${backupBase}?sub.info=${encodeURIComponent(subInfo)}`
-        : backupBase;
-      candidates.push({
-        url: backupUrl,
-        audio: 'HD',
-        supportsSubtitles: true,
       });
     } else {
       // Anime: combine RareToons multi-language HLS + luffytv-embed AniList servers in parallel
@@ -279,8 +309,8 @@ router.get('/servers', async (req, res) => {
 });
 
 // GET /api/stream/embed/:token
-// Unseals opaque encrypted token server-side and redirects iframe cleanly
-router.get('/embed/:token', (req, res) => {
+// Unseals opaque encrypted token server-side and serves clean embed or redirects
+router.get('/embed/:token', async (req, res) => {
   const targetUrl = unsealEmbedUrl(req.params.token);
   if (!targetUrl) {
     return res
@@ -289,6 +319,35 @@ router.get('/embed/:token', (req, res) => {
   }
 
   res.setHeader('Cache-Control', 'no-store');
+
+  try {
+    const parsed = new URL(targetUrl);
+    if (parsed.origin === OLLY_ORIGIN) {
+      const resp = await axios.get(targetUrl, {
+        timeout: 8000,
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36',
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        },
+        responseType: 'text',
+      });
+      if (
+        resp.status >= 200 &&
+        resp.status < 300 &&
+        typeof resp.data === 'string' &&
+        resp.data.toLowerCase().includes('<html')
+      ) {
+        const cleanHtml = rewriteBackupEmbedHtml(resp.data, `${parsed.pathname}${parsed.search}`);
+        res.removeHeader('X-Frame-Options');
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        return res.status(200).send(cleanHtml);
+      }
+    }
+  } catch {
+    // Fall through to redirect if upstream HTML fetch fails
+  }
+
   return res.redirect(302, targetUrl);
 });
 
