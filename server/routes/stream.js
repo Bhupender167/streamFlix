@@ -1,13 +1,6 @@
 import express from 'express';
 import axios from 'axios';
 import crypto from 'crypto';
-import {
-  resolveRaretoonsStreams,
-  sealHlsTarget,
-  unsealHlsTarget,
-  fetchAndRewriteHlsManifest,
-  streamHlsChild,
-} from '../utils/raretoonsResolver.js';
 
 const router = express.Router();
 
@@ -96,18 +89,6 @@ const registerEmbed = (url, meta = {}) => {
   };
 };
 
-const registerHls = (masterUrl, meta = {}) => {
-  const token = sealHlsTarget(masterUrl);
-  return {
-    id: token.slice(0, 16),
-    label: meta.label || 'Server 1',
-    audio: meta.audio || 'Hindi',
-    kind: 'hls',
-    supportsSubtitles: false,
-    streamPath: `/api/stream/hls/${token}.m3u8`,
-  };
-};
-
 const checkAnimeEmbedAvailable = async (url, referer = 'https://megaplay.buzz/') => {
   try {
     const resp = await axios.get(url, {
@@ -162,7 +143,6 @@ router.get('/servers', async (req, res) => {
     const season = Math.max(1, Number(req.query.season) || 1);
     const episode = Math.max(1, Number(req.query.episode) || 1);
     const lang = String(req.query.lang || 'all').toLowerCase();
-    const title = String(req.query.title || '').trim();
     const subInfo = String(req.query.subInfo || '').trim();
 
     if (!cleanId) {
@@ -171,61 +151,64 @@ router.get('/servers', async (req, res) => {
 
     const candidates = [];
 
-    if (mediaType === 'movie') {
-      const primaryBase = `https://vidsrc.mov/embed/movie/${cleanId}`;
+    if (mediaType === 'movie' || mediaType === 'tv') {
+      const mediaPath =
+        mediaType === 'tv' ? `tv/${cleanId}/${season}/${episode}` : `movie/${cleanId}`;
+      const primaryBase = `https://vidsrc.mov/embed/${mediaPath}`;
       const primaryUrl = subInfo
         ? `${primaryBase}?sub.info=${encodeURIComponent(subInfo)}`
         : primaryBase;
-      candidates.push({
-        url: primaryUrl,
-        audio: 'HD',
-        supportsSubtitles: true,
-      });
 
-      candidates.push({
-        url: `https://ollyembed.pages.dev/movie/${cleanId}`,
-        audio: 'HD',
-        supportsSubtitles: false,
-      });
-    } else if (mediaType === 'tv') {
-      const primaryBase = `https://vidsrc.mov/embed/tv/${cleanId}/${season}/${episode}`;
-      const primaryUrl = subInfo
-        ? `${primaryBase}?sub.info=${encodeURIComponent(subInfo)}`
-        : primaryBase;
-      candidates.push({
-        url: primaryUrl,
-        audio: 'HD',
-        supportsSubtitles: true,
-      });
-
-      candidates.push({
-        url: `https://ollyembed.pages.dev/tv/${cleanId}/${season}/${episode}`,
-        audio: 'HD',
-        supportsSubtitles: false,
-      });
+      candidates.push(
+        {
+          url: primaryUrl,
+          audio: 'HD',
+          supportsSubtitles: true,
+        },
+        {
+          url: `https://embed.vidrift.net/embed/${mediaPath}`,
+          audio: 'HD',
+          supportsSubtitles: false,
+        },
+        {
+          url: `https://ollyembed.pages.dev/${mediaPath}`,
+          audio: 'HD',
+          supportsSubtitles: false,
+        }
+      );
     } else {
-      // Anime: combine RareToons multi-language HLS + luffytv-embed AniList servers in parallel
+      // Anime: default to animeembed, followed by vidrift anilist embed and optional backup mirrors
+      candidates.push(
+        {
+          url: `https://animeembed.com/embed/ani/${cleanId}/${episode}`,
+          audio: lang === 'dub' || lang === 'en' ? 'Dub' : 'Auto',
+        },
+        {
+          url: `https://embed.vidrift.net/embed/anilist/${cleanId}/${episode}`,
+          audio: 'HD',
+        }
+      );
+
       const customLuffyBase = (process.env.LUFFYTV_EMBED_URL || '').trim().replace(/\/+$/, '');
-      const isRegionalOnly = ['hi', 'hin', 'hindi', 'ta', 'tam', 'tamil', 'te', 'tel', 'telugu', 'bn', 'ben', 'bengali', 'ml', 'mal', 'malayalam'].includes(lang);
-      const animeCandidates = [];
+      const backupChecks = [];
 
       if (customLuffyBase) {
         if (lang === 'all' || lang === 'hin' || lang === 'hi' || lang === 'hindi') {
           const u = `${customLuffyBase}/embed/megaplay/ani/${cleanId}/${episode}/hin`;
-          animeCandidates.push({ url: u, audio: 'Hindi', check: () => checkGenericUrlReachable(u) });
+          backupChecks.push({ url: u, audio: 'Hindi', check: () => checkGenericUrlReachable(u) });
         }
         if (lang === 'all' || lang === 'sub' || lang === 'ja') {
           const u = `${customLuffyBase}/embed/megaplay/ani/${cleanId}/${episode}/sub`;
-          animeCandidates.push({ url: u, audio: 'Sub', check: () => checkGenericUrlReachable(u) });
+          backupChecks.push({ url: u, audio: 'Sub', check: () => checkGenericUrlReachable(u) });
         }
         if (lang === 'all' || lang === 'dub' || lang === 'en') {
           const u = `${customLuffyBase}/embed/megaplay/ani/${cleanId}/${episode}/dub`;
-          animeCandidates.push({ url: u, audio: 'Dub', check: () => checkGenericUrlReachable(u) });
+          backupChecks.push({ url: u, audio: 'Dub', check: () => checkGenericUrlReachable(u) });
         }
-      } else if (!isRegionalOnly) {
+      } else {
         if (lang === 'all' || lang === 'sub' || lang === 'ja') {
           const subUrl = `https://megaplay.buzz/stream/ani/${cleanId}/${episode}/sub`;
-          animeCandidates.push({
+          backupChecks.push({
             url: subUrl,
             audio: 'Sub',
             check: () => checkAnimeEmbedAvailable(subUrl),
@@ -233,7 +216,7 @@ router.get('/servers', async (req, res) => {
         }
         if (lang === 'all' || lang === 'dub' || lang === 'en') {
           const dubUrl = `https://megaplay.buzz/stream/ani/${cleanId}/${episode}/dub`;
-          animeCandidates.push({
+          backupChecks.push({
             url: dubUrl,
             audio: 'Dub',
             check: () => checkAnimeEmbedAvailable(dubUrl),
@@ -241,63 +224,21 @@ router.get('/servers', async (req, res) => {
         }
       }
 
-      if (!isRegionalOnly) {
-        const fallbackAnimeUrl = `https://animeembed.com/embed/ani/${cleanId}/${episode}`;
-        animeCandidates.push({
-          url: fallbackAnimeUrl,
-          audio: lang === 'dub' || lang === 'en' ? 'Dub' : 'Auto',
-          check: () => checkGenericUrlReachable(fallbackAnimeUrl),
-        });
-      }
+      const checkedBackups = await Promise.all(
+        backupChecks.map(async (item) => ((await item.check()) ? item : null))
+      );
 
-      const [hlsResults, checkedEmbeds] = await Promise.all([
-        resolveRaretoonsStreams({
-          anilistId: cleanId,
-          episode,
-          lang,
-          title,
-        }),
-        Promise.all(
-          animeCandidates.map(async (item) => {
-            const ok = await item.check();
-            return ok ? item : null;
-          })
-        ),
-      ]);
-
-      for (const hls of hlsResults) {
-        candidates.push({
-          kind: 'hls',
-          masterUrl: hls.masterUrl,
-          audio: hls.lang,
-        });
-      }
-
-      for (const item of checkedEmbeds) {
-        if (item) candidates.push({ ...item, kind: 'embed' });
-      }
-
-      if (candidates.length === 0) {
-        const fallbackLang = lang === 'dub' || lang === 'en' ? 'dub' : 'sub';
-        candidates.push({
-          kind: 'embed',
-          url: `https://megaplay.buzz/stream/ani/${cleanId}/${episode}/${fallbackLang}`,
-          audio: fallbackLang === 'dub' ? 'Dub' : 'Sub',
-        });
+      for (const item of checkedBackups) {
+        if (item) candidates.push(item);
       }
     }
 
     const servers = candidates.map((c, idx) =>
-      c.kind === 'hls'
-        ? registerHls(c.masterUrl, {
-            label: `Server ${idx + 1}`,
-            audio: c.audio,
-          })
-        : registerEmbed(c.url, {
-            label: `Server ${idx + 1}`,
-            audio: c.audio,
-            supportsSubtitles: c.supportsSubtitles,
-          })
+      registerEmbed(c.url, {
+        label: `Server ${idx + 1}`,
+        audio: c.audio,
+        supportsSubtitles: c.supportsSubtitles,
+      })
     );
 
     res.setHeader('Cache-Control', 'no-store');
@@ -349,32 +290,6 @@ router.get('/embed/:token', async (req, res) => {
   }
 
   return res.redirect(302, targetUrl);
-});
-
-// GET /api/stream/hls/:token.m3u8
-router.get('/hls/:token.m3u8', async (req, res) => {
-  const targetUrl = unsealHlsTarget(req.params.token);
-  if (!targetUrl) {
-    return res.status(404).json({ message: 'Stream session expired.' });
-  }
-  try {
-    const rewritten = await fetchAndRewriteHlsManifest(targetUrl);
-    res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
-    res.setHeader('Cache-Control', 'no-store');
-    return res.send(rewritten);
-  } catch {
-    return res.status(502).json({ message: 'Unable to load HLS stream.' });
-  }
-});
-
-// GET /api/stream/hls-seg/:token.:ext
-router.get('/hls-seg/:token.:ext', async (req, res) => {
-  const targetUrl = unsealHlsTarget(req.params.token);
-  if (!targetUrl) {
-    return res.status(404).end();
-  }
-  const ext = String(req.params.ext || 'ts').toLowerCase();
-  await streamHlsChild(targetUrl, ext, req.query.rt, req, res);
 });
 
 // GET /api/stream/movies/new?page=1

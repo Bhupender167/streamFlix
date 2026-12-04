@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, lazy, Suspense } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -23,17 +23,10 @@ import { useInfoModal } from '../context/InfoModalContext';
 import { useShields } from '../context/ShieldContext';
 import ShieldBadge from '../components/ShieldBadge';
 
-const HlsVideoPlayer = lazy(() => import('../components/HlsVideoPlayer'));
-
 const ANIME_AUDIO_MODES = [
   { code: 'all', label: 'All' },
-  { code: 'hi', label: 'Hindi' },
   { code: 'sub', label: 'Sub (Japanese)' },
   { code: 'dub', label: 'Dub (English)' },
-  { code: 'ta', label: 'Tamil' },
-  { code: 'te', label: 'Telugu' },
-  { code: 'bn', label: 'Bengali' },
-  { code: 'ml', label: 'Malayalam' },
 ];
 
 export default function WatchPage() {
@@ -66,18 +59,12 @@ export default function WatchPage() {
   const [showForceReveal, setShowForceReveal] = useState(false);
 
   const activeServer = servers[selectedServerIdx] || servers[0] || null;
-  const activeEmbedSrc =
-    activeServer?.kind !== 'hls' && activeServer?.embedPath
-      ? resolveMediaUrl(activeServer.embedPath)
-      : '';
-  const activeHlsSrc =
-    activeServer?.kind === 'hls' && activeServer?.streamPath
-      ? resolveMediaUrl(activeServer.streamPath)
-      : '';
+  const activeEmbedSrc = activeServer?.embedPath
+    ? resolveMediaUrl(activeServer.embedPath)
+    : '';
 
   const loadServers = useCallback(
     async (audioMode = animeAudio, customSub = subtitleUrl) => {
-      if (safeType === 'anime' && !details?.title) return;
       setFetchingServers(true);
       try {
         const { data } = await api.get('/stream/servers', {
@@ -87,7 +74,6 @@ export default function WatchPage() {
             season: currentSeason,
             episode: currentEpisode,
             lang: safeType === 'anime' ? audioMode : 'all',
-            title: details?.title || undefined,
             subInfo: customSub || undefined,
           },
         });
@@ -100,7 +86,7 @@ export default function WatchPage() {
         setFetchingServers(false);
       }
     },
-    [safeType, id, currentSeason, currentEpisode, animeAudio, subtitleUrl, details?.title]
+    [safeType, id, currentSeason, currentEpisode, animeAudio, subtitleUrl]
   );
 
   useEffect(() => {
@@ -116,15 +102,7 @@ export default function WatchPage() {
       clearTimeout(hintTimer);
       clearTimeout(maxTimer);
     };
-  }, [activeEmbedSrc, activeHlsSrc, playerMode]);
-
-  const handleHlsError = () => {
-    if (selectedServerIdx + 1 < servers.length) {
-      setSelectedServerIdx((prev) => prev + 1);
-    } else {
-      setPlayerLoading(false);
-    }
-  };
+  }, [activeEmbedSrc, playerMode]);
 
   // Load details and record watch history to MongoDB
   useEffect(() => {
@@ -447,14 +425,6 @@ export default function WatchPage() {
               allowFullScreen
               allow="autoplay; fullscreen; encrypted-media"
             />
-          ) : activeHlsSrc ? (
-            <Suspense fallback={<div className="w-full h-full bg-black" />}>
-              <HlsVideoPlayer
-                src={activeHlsSrc}
-                onReady={() => setPlayerLoading(false)}
-                onError={handleHlsError}
-              />
-            </Suspense>
           ) : activeEmbedSrc ? (
             <iframe
               key={`${activeEmbedSrc}-${sandboxAttr || 'nosandbox'}`}
