@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -13,10 +13,27 @@ import {
   ChevronDown,
   Play,
   MonitorPlay,
+  Globe,
+  Server,
+  RefreshCw,
+  AlertCircle,
 } from 'lucide-react';
 import api, { getStreamEmbedUrl, getBackdropUrl } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { useInfoModal } from '../context/InfoModalContext';
+import DirectVideoPlayer from '../components/DirectVideoPlayer';
+
+const LANGUAGES = [
+  { code: 'all', label: 'All Languages' },
+  { code: 'hi', label: 'Hindi' },
+  { code: 'en', label: 'English' },
+  { code: 'ja', label: 'Japanese' },
+  { code: 'ta', label: 'Tamil' },
+  { code: 'te', label: 'Telugu' },
+  { code: 'ml', label: 'Malayalam' },
+  { code: 'kn', label: 'Kannada' },
+  { code: 'fr', label: 'French' },
+];
 
 export default function WatchPage() {
   const { mediaType, id, season = '1', episode = '1' } = useParams();
@@ -32,7 +49,18 @@ export default function WatchPage() {
   const [details, setDetails] = useState(null);
   const [episodes, setEpisodes] = useState([]);
   const [selectedSeason, setSelectedSeason] = useState(currentSeason);
-  const [playerMode, setPlayerMode] = useState('stream');
+
+  // Player & Multi-Server / Multi-Language state
+  const [playerMode, setPlayerMode] = useState('embed'); // 'embed' | 'direct' | 'trailer'
+  const [selectedLang, setSelectedLang] = useState('all');
+  const [providersList, setProvidersList] = useState([]);
+  const [selectedProviderId, setSelectedProviderId] = useState('all');
+  const [directStreams, setDirectStreams] = useState([]);
+  const [failedStreamIds, setFailedStreamIds] = useState([]);
+  const [activeDirectStream, setActiveDirectStream] = useState(null);
+  const [fetchingServers, setFetchingServers] = useState(false);
+  const [directError, setDirectError] = useState('');
+
   const [showSubInput, setShowSubInput] = useState(false);
   const [subtitleDraft, setSubtitleDraft] = useState('');
   const [subtitleUrl, setSubtitleUrl] = useState('');
@@ -43,6 +71,13 @@ export default function WatchPage() {
   const playerSrc = getStreamEmbedUrl(safeType, id, currentSeason, currentEpisode, subtitleUrl);
 
   useEffect(() => {
+    api
+      .get('/providers')
+      .then(({ data }) => setProvidersList(data.providers || []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     setPlayerLoading(true);
     setShowForceReveal(false);
     const hintTimer = setTimeout(() => setShowForceReveal(true), 4500);
@@ -51,12 +86,16 @@ export default function WatchPage() {
       clearTimeout(hintTimer);
       clearTimeout(maxTimer);
     };
-  }, [playerSrc, playerMode]);
+  }, [playerSrc, playerMode, activeDirectStream?.streamId]);
 
   // Load details and record watch history to MongoDB
   useEffect(() => {
     let cancelled = false;
     setSelectedSeason(currentSeason);
+    setDirectStreams([]);
+    setFailedStreamIds([]);
+    setActiveDirectStream(null);
+    setDirectError('');
 
     const initWatch = async () => {
       setLoading(true);
@@ -119,7 +158,7 @@ export default function WatchPage() {
     };
   }, [safeType, id, currentSeason, currentEpisode]);
 
-  // Load episodes when user switches season dropdown inside player
+  // Load TV episodes when user switches season dropdown inside player
   useEffect(() => {
     if (safeType !== 'tv') return;
     let cancelled = false;
@@ -133,6 +172,55 @@ export default function WatchPage() {
       cancelled = true;
     };
   }, [safeType, id, selectedSeason]);
+
+  const loadProviderStreams = useCallback(
+    async (langCode = selectedLang, provId = selectedProviderId, autoPlayFirst = true) => {
+      setFetchingServers(true);
+      setDirectError('');
+      try {
+        const { data } = await api.get('/providers/streams', {
+          params: {
+            mediaType: safeType,
+            id,
+            season: currentSeason,
+            episode: currentEpisode,
+            lang: langCode,
+            providerId: provId,
+            title: details?.title || '',
+          },
+        });
+        const list = data.streams || [];
+        setDirectStreams(list);
+        setFailedStreamIds([]);
+        if (autoPlayFirst && list.length > 0) {
+          // Prefer HLS (.m3u8) or MP4 first as browsers play them best
+          const preferred =
+            list.find((s) => s.format === 'm3u8') ||
+            list.find((s) => s.format === 'mp4') ||
+            list[0];
+          setActiveDirectStream(preferred);
+          setPlayerMode('direct');
+        } else if (list.length === 0) {
+          setActiveDirectStream(null);
+          setDirectError(
+            'No available streams found for this language/server. Try "All Languages" or switch back to Default Server.'
+          );
+        }
+      } catch {
+        setDirectError('Failed to query servers. Try Default Server or another language.');
+      } finally {
+        setFetchingServers(false);
+      }
+    },
+    [safeType, id, currentSeason, currentEpisode, selectedLang, selectedProviderId, details?.title]
+  );
+
+  // Auto-fetch when user is in direct mode and changes language, provider, or episode
+  useEffect(() => {
+    if (playerMode === 'direct' && details) {
+      loadProviderStreams(selectedLang, selectedProviderId, true);
+    }
+  }, [playerMode, selectedLang, selectedProviderId, details?.id, currentSeason, currentEpisode]);
 
   const inList = details ? isInMyList(details.id, safeType) : false;
 
@@ -148,6 +236,43 @@ export default function WatchPage() {
     e.preventDefault();
     setSubtitleUrl(subtitleDraft.trim());
     setShowSubInput(false);
+  };
+
+  const handleLanguageSelect = (langCode) => {
+    setSelectedLang(langCode);
+    setPlayerMode('direct');
+  };
+
+  const matchingProviders = providersList.filter((p) => {
+    const typeOk =
+      safeType === 'anime'
+        ? p.supportedTypes.includes('anime') ||
+          ['toonstream', 'puretoons', 'anikage', 'topcartoons'].includes(p.id)
+        : p.supportedTypes.includes(safeType);
+    const langOk =
+      selectedLang === 'all' || (p.contentLanguage || []).includes(selectedLang);
+    return typeOk && langOk;
+  });
+
+  const visibleStreams = directStreams.filter(
+    (s) => !failedStreamIds.includes(s.streamId)
+  );
+
+  const handleDirectPlaybackError = (msg) => {
+    setPlayerLoading(false);
+    const failedId = activeDirectStream?.streamId;
+    if (failedId) {
+      const nextFailed = [...failedStreamIds, failedId];
+      setFailedStreamIds(nextFailed);
+      const nextAvailable = directStreams.find((s) => !nextFailed.includes(s.streamId));
+      if (nextAvailable) {
+        setActiveDirectStream(nextAvailable);
+        setDirectError('');
+        return;
+      }
+    }
+    setActiveDirectStream(null);
+    setDirectError(msg || 'No working stream links available. Switch to Default Server.');
   };
 
   const currentEpObj = episodes.find((e) => e.episodeNumber === currentEpisode);
@@ -195,7 +320,7 @@ export default function WatchPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Player Mode Switcher (no external URLs exposed) */}
+          {/* Player Source Switcher */}
           <div className="flex items-center gap-1.5 bg-zinc-900 border border-white/15 rounded px-2.5 py-1.5">
             <MonitorPlay className="w-3.5 h-3.5 text-zinc-400" />
             <select
@@ -204,8 +329,11 @@ export default function WatchPage() {
               className="bg-transparent text-xs text-zinc-200 outline-none cursor-pointer"
               title="Player Mode"
             >
-              <option value="stream" className="bg-zinc-900">
-                HD Stream
+              <option value="embed" className="bg-zinc-900">
+                Default Server
+              </option>
+              <option value="direct" className="bg-zinc-900">
+                Multi-Lang Servers
               </option>
               {details?.videos?.[0]?.key && (
                 <option value="trailer" className="bg-zinc-900">
@@ -215,18 +343,37 @@ export default function WatchPage() {
             </select>
           </div>
 
-          <button
-            onClick={() => setShowSubInput((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-medium transition cursor-pointer ${
-              subtitleUrl
-                ? 'bg-[#E50914]/20 border-[#E50914]/60 text-white'
-                : 'bg-zinc-800 hover:bg-zinc-700 border-white/10 text-zinc-200'
-            }`}
-            title="Load custom subtitle JSON"
-          >
-            <Subtitles className="w-3.5 h-3.5" />
-            CC
-          </button>
+          {/* Language Variety Selector */}
+          <div className="flex items-center gap-1.5 bg-zinc-900 border border-white/15 rounded px-2.5 py-1.5">
+            <Globe className="w-3.5 h-3.5 text-zinc-400" />
+            <select
+              value={selectedLang}
+              onChange={(e) => handleLanguageSelect(e.target.value)}
+              className="bg-transparent text-xs text-zinc-200 outline-none cursor-pointer"
+              title="Audio / Stream Language"
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code} className="bg-zinc-900">
+                  {l.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {playerMode === 'embed' && (
+            <button
+              onClick={() => setShowSubInput((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-medium transition cursor-pointer ${
+                subtitleUrl
+                  ? 'bg-[#E50914]/20 border-[#E50914]/60 text-white'
+                  : 'bg-zinc-800 hover:bg-zinc-700 border-white/10 text-zinc-200'
+              }`}
+              title="Load custom subtitle JSON"
+            >
+              <Subtitles className="w-3.5 h-3.5" />
+              CC
+            </button>
+          )}
 
           {(safeType === 'tv' || safeType === 'anime') && (
             <div className="flex items-center gap-1.5">
@@ -328,6 +475,39 @@ export default function WatchPage() {
               allowFullScreen
               allow="autoplay; fullscreen; encrypted-media"
             />
+          ) : playerMode === 'direct' ? (
+            activeDirectStream ? (
+              <DirectVideoPlayer
+                stream={activeDirectStream}
+                onReady={() => setPlayerLoading(false)}
+                onError={handleDirectPlaybackError}
+              />
+            ) : (
+              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-[#0c0c0c]">
+                {fetchingServers ? null : (
+                  <>
+                    <AlertCircle className="w-10 h-10 text-zinc-500 mb-3" />
+                    <p className="text-sm font-semibold text-white mb-1">
+                      {directError || 'Select a server or language below to start streaming.'}
+                    </p>
+                    <div className="flex flex-wrap justify-center gap-2 mt-3">
+                      <button
+                        onClick={() => setSelectedLang('all')}
+                        className="px-4 py-2 rounded bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-white cursor-pointer"
+                      >
+                        Try All Languages
+                      </button>
+                      <button
+                        onClick={() => setPlayerMode('embed')}
+                        className="px-4 py-2 rounded bg-[#E50914] hover:bg-[#f6121d] text-xs font-bold text-white cursor-pointer"
+                      >
+                        Switch to Default Server
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )
           ) : (
             <iframe
               key={playerSrc}
@@ -344,7 +524,11 @@ export default function WatchPage() {
           {/* Cinematic Stream Loader Overlay */}
           <div
             className={`absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0a0a0a] transition-opacity duration-500 ${
-              playerLoading ? 'opacity-100' : 'opacity-0 pointer-events-none'
+              (playerMode === 'direct' && fetchingServers) ||
+              (playerMode !== 'direct' && playerLoading) ||
+              (playerMode === 'direct' && activeDirectStream && playerLoading)
+                ? 'opacity-100'
+                : 'opacity-0 pointer-events-none'
             }`}
           >
             {details?.backdropPath && (
@@ -357,7 +541,6 @@ export default function WatchPage() {
             <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-black/80" />
 
             <div className="relative z-10 flex flex-col items-center text-center px-4 sm:px-6 max-w-md">
-              {/* Glowing Multi-Ring Netflix Spinner */}
               <div className="relative w-14 h-14 sm:w-24 sm:h-24 mb-2.5 sm:mb-6 flex items-center justify-center">
                 <div className="absolute inset-0 rounded-full bg-[#E50914]/25 blur-xl animate-pulse" />
                 <div className="absolute inset-0 rounded-full border-[2.5px] sm:border-[3px] border-white/10" />
@@ -372,7 +555,13 @@ export default function WatchPage() {
               </div>
 
               <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.2em] sm:tracking-[0.25em] text-[#ff4d56] mb-1">
-                {playerMode === 'trailer' ? 'Loading Trailer' : 'Preparing Stream'}
+                {playerMode === 'trailer'
+                  ? 'Loading Trailer'
+                  : playerMode === 'direct'
+                  ? fetchingServers
+                    ? 'Scanning Multi-Language Servers'
+                    : 'Buffering Stream'
+                  : 'Preparing Stream'}
               </p>
               <h3 className="text-sm sm:text-xl font-bold text-white truncate max-w-[260px] sm:max-w-full">
                 {details?.title || 'StreamFlix Cinema'}
@@ -386,16 +575,17 @@ export default function WatchPage() {
                 </p>
               )}
 
-              {/* Shimmer Progress Bar */}
               <div className="w-40 sm:w-56 h-1 bg-white/10 rounded-full overflow-hidden mt-3 sm:mt-5">
                 <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-[#b20710] via-[#E50914] to-[#ff6b72] animate-cinema-shimmer" />
               </div>
 
               <p className="hidden sm:block text-xs text-zinc-400 mt-3">
-                Connecting to HD stream server...
+                {playerMode === 'direct'
+                  ? 'Extracting direct multi-audio streams...'
+                  : 'Connecting to HD stream server...'}
               </p>
 
-              {showForceReveal && (
+              {showForceReveal && !fetchingServers && (
                 <button
                   type="button"
                   onClick={() => setPlayerLoading(false)}
@@ -406,6 +596,128 @@ export default function WatchPage() {
               )}
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Multi-Language & Multi-Server Panel */}
+      <div className="max-w-[1440px] w-full mx-auto px-4 md:px-8 pt-6 space-y-6">
+        <div className="bg-[#161616] border border-white/10 rounded-xl p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                <Server className="w-4 h-4 text-[#E50914]" />
+                Languages &amp; Streaming Servers
+              </h2>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Switch audio languages or choose another server stream if one is slow.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={selectedProviderId}
+                onChange={(e) => {
+                  setSelectedProviderId(e.target.value);
+                  setPlayerMode('direct');
+                }}
+                className="bg-zinc-900 border border-white/15 text-xs text-white px-3 py-2 rounded-lg outline-none focus:border-[#E50914] cursor-pointer"
+              >
+                <option value="all">All Matching Servers ({matchingProviders.length})</option>
+                {matchingProviders.map((p, idx) => (
+                  <option key={p.id} value={p.id}>
+                    Server {idx + 1} ({(p.contentLanguage || []).join(', ').toUpperCase()})
+                  </option>
+                ))}
+              </select>
+
+              <button
+                onClick={() => {
+                  setPlayerMode('direct');
+                  loadProviderStreams(selectedLang, selectedProviderId, true);
+                }}
+                disabled={fetchingServers}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E50914] hover:bg-[#f6121d] disabled:opacity-60 text-xs font-semibold text-white transition cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${fetchingServers ? 'animate-spin' : ''}`} />
+                {fetchingServers ? 'Finding Streams...' : 'Scan Servers'}
+              </button>
+
+              {playerMode !== 'embed' && (
+                <button
+                  onClick={() => setPlayerMode('embed')}
+                  className="px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-200 transition cursor-pointer"
+                >
+                  Use Default Server
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Language Pills */}
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            {LANGUAGES.map((l) => (
+              <button
+                key={l.code}
+                onClick={() => handleLanguageSelect(l.code)}
+                className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                  selectedLang === l.code && playerMode === 'direct'
+                    ? 'bg-[#E50914] text-white'
+                    : 'bg-zinc-800/90 text-zinc-300 hover:bg-zinc-700'
+                }`}
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Extracted Stream Options */}
+          {directError && playerMode === 'direct' && (
+            <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+              {directError}
+            </div>
+          )}
+
+          {visibleStreams.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {visibleStreams.map((stream, idx) => {
+                const isSelected =
+                  playerMode === 'direct' && activeDirectStream?.streamId === stream.streamId;
+                return (
+                  <button
+                    key={stream.streamId}
+                    onClick={() => {
+                      setDirectError('');
+                      setActiveDirectStream(stream);
+                      setPlayerMode('direct');
+                    }}
+                    className={`text-left p-3 rounded-lg border transition cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#E50914]/15 border-[#E50914]'
+                        : 'bg-zinc-900/75 border-white/10 hover:border-white/30'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="text-xs font-bold text-white truncate">
+                        {stream.serverName || `Server ${idx + 1}`}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-white/10 text-zinc-200">
+                          {stream.quality}
+                        </span>
+                        <span className="px-1.5 py-0.5 text-[10px] font-semibold uppercase rounded bg-emerald-500/15 text-emerald-300">
+                          {stream.language}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-zinc-400 truncate">
+                      {stream.title}
+                      {stream.size ? ` • ${stream.size}` : ''}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 

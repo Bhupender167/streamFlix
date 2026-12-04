@@ -1,0 +1,12 @@
+{
+  "name": "streamflix",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production-ready Netflix-style streaming app with React, Node.js, MongoDB, TMDB, AniList & multi-language servers",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "build": "npm --prefix client run build",
+    "start": "cross-env-fallback || node server/index.js",
+    "start:prod": "set NODE_ENV=production&& node server/index.js"
+  }
+}

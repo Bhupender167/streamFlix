@@ -43,6 +43,8 @@ router.get('/home', async (req, res) => {
       horrorMovies,
       animation,
       documentaries,
+      hindiMovies,
+      hindiTv,
     ] = await Promise.all([
       fetchTMDB('/trending/movie/week'),
       fetchTMDB('/trending/tv/week'),
@@ -56,6 +58,8 @@ router.get('/home', async (req, res) => {
       fetchTMDB('/discover/movie', { with_genres: '27', sort_by: 'popularity.desc' }),
       fetchTMDB('/discover/movie', { with_genres: '16', sort_by: 'popularity.desc' }),
       fetchTMDB('/discover/movie', { with_genres: '99', sort_by: 'popularity.desc' }),
+      fetchTMDB('/discover/movie', { with_original_language: 'hi', sort_by: 'popularity.desc' }),
+      fetchTMDB('/discover/tv', { with_original_language: 'hi', sort_by: 'popularity.desc' }),
     ]);
 
     const heroCandidates = (trendingAll.results || []).filter(
@@ -86,9 +90,15 @@ router.get('/home', async (req, res) => {
       }
     }
 
+    const todayStr = new Date().toISOString().slice(0, 10);
     const mapList = (list, fallbackType) =>
       (list?.results || [])
-        .filter((i) => i.media_type !== 'person' && (i.poster_path || i.backdrop_path))
+        .filter((i) => {
+          if (i.media_type === 'person' || (!i.poster_path && !i.backdrop_path)) return false;
+          const relDate = i.release_date || i.first_air_date || '';
+          if (relDate && relDate > todayStr) return false;
+          return true;
+        })
         .map((i) => normalizeItem(i, fallbackType));
 
     res.json({
@@ -97,6 +107,8 @@ router.get('/home', async (req, res) => {
       rows: [
         { id: 'top10', title: 'Top 10 in StreamFlix Today', variant: 'top10', items: mapList(trendingAll).slice(0, 10) },
         { id: 'trending-movies', title: 'Trending Movies Now', items: mapList(trendingMovies, 'movie') },
+        { id: 'hindi-movies', title: 'Hindi & Bollywood Hits', items: mapList(hindiMovies, 'movie') },
+        { id: 'hindi-tv', title: 'Hindi Web Series & Shows', items: mapList(hindiTv, 'tv') },
         { id: 'trending-tv', title: 'Binge-Worthy TV Series', items: mapList(trendingTv, 'tv') },
         { id: 'popular-movies', title: 'Blockbuster Movies', items: mapList(popularMovies, 'movie') },
         { id: 'popular-tv', title: 'Popular Series on StreamFlix', items: mapList(popularTv, 'tv') },
@@ -135,7 +147,7 @@ router.get('/genres', async (req, res) => {
 // GET /api/tmdb/browse/:type (movie | tv | new)
 router.get('/browse/:type', async (req, res) => {
   const { type } = req.params;
-  const { genre, sort = 'popularity.desc', page = 1 } = req.query;
+  const { genre, sort = 'popularity.desc', page = 1, lang = 'all' } = req.query;
   try {
     if (type === 'new') {
       const [upcomingMovies, airingTodayTv, trending] = await Promise.all([
@@ -158,13 +170,18 @@ router.get('/browse/:type', async (req, res) => {
     }
 
     const mediaType = type === 'tv' ? 'tv' : 'movie';
+    const todayStr = new Date().toISOString().slice(0, 10);
     const params = {
       sort_by: sort,
       page,
       'vote_count.gte': sort === 'vote_average.desc' ? 150 : 20,
+      ...(mediaType === 'tv' ? { 'first_air_date.lte': todayStr } : { 'primary_release_date.lte': todayStr }),
     };
     if (genre && genre !== 'all') {
       params.with_genres = genre;
+    }
+    if (lang && lang !== 'all') {
+      params.with_original_language = lang;
     }
 
     const data = await fetchTMDB(`/discover/${mediaType}`, params);

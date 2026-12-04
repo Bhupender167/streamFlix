@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # StreamFlix — Netflix-Style Streaming Platform
 
 Full-stack Netflix-style streaming web application built with **React**, **Node.js (Express)**, **MongoDB (Mongoose)**, and **TMDB API**.
@@ -24,3 +25,6 @@ Full-stack Netflix-style streaming web application built with **React**, **Node.
    cd client && npm run dev
    ```
 4. Open `http://localhost:5173`
+=======
+
+>>>>>>> c27e97313ebac7ad99d5ffca122f62a457bb6b3a

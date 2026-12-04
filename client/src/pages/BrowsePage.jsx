@@ -12,6 +12,7 @@ export default function BrowsePage({ type = 'movie' }) {
   const [items, setItems] = useState([]);
   const [genres, setGenres] = useState([]);
   const [selectedGenre, setSelectedGenre] = useState('all');
+  const [selectedLang, setSelectedLang] = useState('all');
   const [sort, setSort] = useState(type === 'anime' ? 'POPULARITY_DESC' : 'popularity.desc');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -29,6 +30,7 @@ export default function BrowsePage({ type = 'movie' }) {
 
   useEffect(() => {
     setSelectedGenre('all');
+    setSelectedLang('all');
     setSort(type === 'anime' ? 'POPULARITY_DESC' : 'popularity.desc');
     setPage(1);
   }, [type]);
@@ -105,7 +107,7 @@ export default function BrowsePage({ type = 'movie' }) {
 
           if (!data) {
             const res = await api.get(`/tmdb/browse/${type}`, {
-              params: { genre: selectedGenre, sort, page },
+              params: { genre: selectedGenre, sort, page, lang: selectedLang },
             });
             data = res.data;
             if (data?.source === 'fallback') {
@@ -135,7 +137,7 @@ export default function BrowsePage({ type = 'movie' }) {
     return () => {
       cancelled = true;
     };
-  }, [type, selectedGenre, sort, page]);
+  }, [type, selectedGenre, selectedLang, sort, page]);
 
   return (
     <div className="min-h-screen bg-[#141414] pt-24 pb-16 px-4 md:px-10 max-w-[1600px] mx-auto">
@@ -150,7 +152,27 @@ export default function BrowsePage({ type = 'movie' }) {
         </div>
 
         {type !== 'new' && (
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {type !== 'anime' && (
+              <select
+                value={selectedLang}
+                onChange={(e) => {
+                  setSelectedLang(e.target.value);
+                  setPage(1);
+                }}
+                className="bg-[#222222] border border-white/15 text-white text-sm px-3.5 py-2 rounded outline-none focus:border-[#E50914] cursor-pointer"
+                title="Filter by original language"
+              >
+                <option value="all">All Languages</option>
+                <option value="hi">Hindi / Bollywood</option>
+                <option value="en">English</option>
+                <option value="ta">Tamil</option>
+                <option value="te">Telugu</option>
+                <option value="ml">Malayalam</option>
+                <option value="kn">Kannada</option>
+                <option value="fr">French</option>
+              </select>
+            )}
             <label className="text-xs text-zinc-400 font-medium">Sort by:</label>
             {type === 'anime' ? (
               <select

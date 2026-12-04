@@ -85,13 +85,13 @@ router.get('/home', async (req, res) => {
     const query = `
       query {
         trending: Page(page: 1, perPage: 20) {
-          media(type: ANIME, sort: TRENDING_DESC, isAdult: false) { ${PAGE_MEDIA_FIELDS} }
+          media(type: ANIME, sort: TRENDING_DESC, status_not_in: [NOT_YET_RELEASED], isAdult: false) { ${PAGE_MEDIA_FIELDS} }
         }
         popular: Page(page: 1, perPage: 20) {
-          media(type: ANIME, sort: POPULARITY_DESC, isAdult: false) { ${PAGE_MEDIA_FIELDS} }
+          media(type: ANIME, sort: POPULARITY_DESC, status_not_in: [NOT_YET_RELEASED], isAdult: false) { ${PAGE_MEDIA_FIELDS} }
         }
         topRated: Page(page: 1, perPage: 20) {
-          media(type: ANIME, sort: SCORE_DESC, isAdult: false) { ${PAGE_MEDIA_FIELDS} }
+          media(type: ANIME, sort: SCORE_DESC, status_not_in: [NOT_YET_RELEASED], isAdult: false) { ${PAGE_MEDIA_FIELDS} }
         }
       }
     `;
@@ -148,7 +148,7 @@ router.get('/search', async (req, res) => {
       query ($search: String, $page: Int) {
         Page(page: $page, perPage: 24) {
           pageInfo { currentPage lastPage total hasNextPage }
-          media(search: $search, type: ANIME, isAdult: false, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
+          media(search: $search, type: ANIME, status_not_in: [NOT_YET_RELEASED], isAdult: false, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
             ${PAGE_MEDIA_FIELDS}
           }
         }
@@ -181,7 +181,7 @@ router.get('/browse', async (req, res) => {
       query ($page: Int, $sort: [MediaSort], $genre: String) {
         Page(page: $page, perPage: 24) {
           pageInfo { currentPage lastPage total hasNextPage }
-          media(type: ANIME, isAdult: false, sort: $sort, genre: $genre) {
+          media(type: ANIME, status_not_in: [NOT_YET_RELEASED], isAdult: false, sort: $sort, genre: $genre) {
             ${PAGE_MEDIA_FIELDS}
           }
         }
