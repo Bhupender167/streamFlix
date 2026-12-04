@@ -1,12 +1,44 @@
 import axios from 'axios';
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { Readable } from 'stream';
+import { Impit } from 'impit';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const HUBS_INDEX_PATH = path.join(__dirname, 'raretoonsHubs.json');
 
 const SITE = (process.env.RARETOONS_SITE_URL || 'https://www.rareanimes.foo').replace(/\/+$/, '');
-const ARGON_ORIGIN = 'https://argon.razorshell.space';
 const ARGON_REFERER = 'https://argon.razorshell.space/';
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+
+let chromeClient = null;
+try {
+  chromeClient = new Impit({ browser: 'chrome', timeout: 8500 });
+} catch {
+  chromeClient = null;
+}
+
+const chromeFetch = async (url, options = {}) => {
+  if (chromeClient) {
+    return chromeClient.fetch(url, options);
+  }
+  return fetch(url, {
+    ...options,
+    signal: options.signal || AbortSignal.timeout(8500),
+  });
+};
+
+let STATIC_HUBS = [];
+try {
+  if (fs.existsSync(HUBS_INDEX_PATH)) {
+    STATIC_HUBS = JSON.parse(fs.readFileSync(HUBS_INDEX_PATH, 'utf8'));
+  }
+} catch {
+  STATIC_HUBS = [];
+}
 
 const TOKEN_KEY = crypto
   .createHash('sha256')
@@ -211,11 +243,13 @@ const searchSiteCandidates = async (queryText) => {
   if (cached && cached.expiresAt > Date.now()) return cached.data;
 
   try {
-    const resp = await fetch(`${SITE}/?s=${encodeURIComponent(q)}`, {
-      signal: AbortSignal.timeout(7000),
+    const resp = await chromeFetch(`${SITE}/?s=${encodeURIComponent(q)}`, {
       headers: { 'User-Agent': UA, Accept: 'text/html' },
     });
-    if (!resp.ok) return [];
+    if (!resp.ok) {
+      console.warn('[AnimeHLS] search status:', resp.status);
+      return [];
+    }
     const html = await resp.text();
     const matches = [
       ...html.matchAll(
@@ -232,12 +266,67 @@ const searchSiteCandidates = async (queryText) => {
     pruneMap(searchCache, 300);
     searchCache.set(q.toLowerCase(), { data: results, expiresAt: Date.now() + SEARCH_TTL_MS });
     return results;
-  } catch {
+  } catch (err) {
+    console.warn('[AnimeHLS] search error:', err.message);
     return [];
   }
 };
 
+const scoreHubCandidates = (pool, queryTokens, wantMovie, targetSeason) => {
+  let best = null;
+  let bestScore = -1;
+
+  for (const cand of pool) {
+    const candTitle = cand.title || cand.t || '';
+    const candUrl = cand.url || cand.u || '';
+    if (!candTitle || !candUrl) continue;
+
+    const isMovieHub = /\bmovie\b/i.test(candTitle) && !/\bepisodes?\b/i.test(candTitle);
+    if (wantMovie !== isMovieHub) continue;
+
+    const candTokens = tokenize(candTitle);
+    if (candTokens.size === 0) continue;
+
+    let shared = 0;
+    for (const w of queryTokens) {
+      if (candTokens.has(w)) shared += 1;
+    }
+    const overlap = shared / Math.max(1, Math.min(queryTokens.size, candTokens.size));
+    if (overlap < 0.6) continue;
+
+    let score = overlap * 100;
+    // Prefer exact token coverage on shorter titles (e.g. "Naruto" vs "Naruto Shippuden")
+    if (candTokens.size === queryTokens.size && shared === queryTokens.size) {
+      score += 20;
+    }
+    const candSeason = extractSeasonNumber(candTitle);
+    if (!wantMovie && targetSeason) {
+      if (candSeason === targetSeason) score += 35;
+      else if (candSeason && candSeason !== targetSeason) score -= 40;
+    }
+    if (!/subbed/i.test(candTitle)) score += 5;
+
+    if (score > bestScore) {
+      bestScore = score;
+      best = { title: candTitle, url: candUrl };
+    }
+  }
+
+  return bestScore >= 60 ? best : null;
+};
+
 const findBestHub = async ({ titles, wantMovie, targetSeason }) => {
+  const queryTokens = new Set();
+  titles.forEach((t) => tokenize(t).forEach((w) => queryTokens.add(w)));
+  if (queryTokens.size === 0) return null;
+
+  // 1. Instant local index lookup (avoids extra search round-trip for known shows)
+  if (STATIC_HUBS.length > 0) {
+    const staticHit = scoreHubCandidates(STATIC_HUBS, queryTokens, wantMovie, targetSeason);
+    if (staticHit) return staticHit;
+  }
+
+  // 2. Live site search fallback for newer releases
   const uniqueQueries = [];
   for (const t of titles) {
     const clean = stripTags(t)
@@ -254,51 +343,15 @@ const findBestHub = async ({ titles, wantMovie, targetSeason }) => {
     }
   }
 
-  let pool = [];
-  for (const q of uniqueQueries.slice(0, 3)) {
+  const pool = [];
+  for (const q of uniqueQueries.slice(0, 2)) {
     const found = await searchSiteCandidates(q);
     pool.push(...found);
     if (pool.length >= 6) break;
   }
 
   if (pool.length === 0) return null;
-
-  const queryTokens = new Set();
-  titles.forEach((t) => tokenize(t).forEach((w) => queryTokens.add(w)));
-  if (queryTokens.size === 0) return null;
-
-  let best = null;
-  let bestScore = -1;
-
-  for (const cand of pool) {
-    const isMovieHub = /\bmovie\b/i.test(cand.title) && !/\bepisodes?\b/i.test(cand.title);
-    if (wantMovie !== isMovieHub) continue;
-
-    const candTokens = tokenize(cand.title);
-    if (candTokens.size === 0) continue;
-
-    let shared = 0;
-    for (const w of queryTokens) {
-      if (candTokens.has(w)) shared += 1;
-    }
-    const overlap = shared / Math.max(1, Math.min(queryTokens.size, candTokens.size));
-    if (overlap < 0.5) continue;
-
-    let score = overlap * 100;
-    const candSeason = extractSeasonNumber(cand.title);
-    if (!wantMovie && targetSeason) {
-      if (candSeason === targetSeason) score += 35;
-      else if (candSeason && candSeason !== targetSeason) score -= 40;
-    }
-    if (!/subbed/i.test(cand.title)) score += 5;
-
-    if (score > bestScore) {
-      bestScore = score;
-      best = cand;
-    }
-  }
-
-  return bestScore >= 50 ? best : null;
+  return scoreHubCandidates(pool, queryTokens, wantMovie, targetSeason);
 };
 
 const parseHubZippers = async (hubUrl, episodeNum, isMovie) => {
@@ -306,11 +359,13 @@ const parseHubZippers = async (hubUrl, episodeNum, isMovie) => {
   let html = cached && cached.expiresAt > Date.now() ? cached.html : null;
 
   if (!html) {
-    const resp = await fetch(hubUrl, {
-      signal: AbortSignal.timeout(7000),
+    const resp = await chromeFetch(hubUrl, {
       headers: { 'User-Agent': UA, Referer: `${SITE}/` },
     });
-    if (!resp.ok) return [];
+    if (!resp.ok) {
+      console.warn('[AnimeHLS] hub status:', resp.status);
+      return [];
+    }
     html = await resp.text();
     pruneMap(hubCache, 150);
     hubCache.set(hubUrl, { html, expiresAt: Date.now() + HUB_TTL_MS });
@@ -345,7 +400,6 @@ const parseHubZippers = async (hubUrl, episodeNum, isMovie) => {
     const pos = m.index;
     const zipperUrl = m[1].replace(/&amp;/g, '&');
     const btnText = stripTags(m[2]).toLowerCase();
-    // Only extract multi-quality HLS streaming players (ignore download-only hosts)
     if (!/watchmult[i]?quality/.test(btnText)) continue;
 
     let ep = 1;
@@ -396,8 +450,7 @@ const walkZipperToMaster = async (zipperUrl) => {
   let embedUrl = null;
 
   for (let hop = 0; hop < 5; hop += 1) {
-    const resp = await fetch(current, {
-      signal: AbortSignal.timeout(5500),
+    const resp = await chromeFetch(current, {
       headers: {
         'User-Agent': UA,
         Referer: prev,
@@ -424,13 +477,18 @@ const walkZipperToMaster = async (zipperUrl) => {
     }
   }
 
-  if (!embedUrl) return null;
+  if (!embedUrl) {
+    console.warn('[AnimeHLS] walk returned no player embed');
+    return null;
+  }
 
-  const embedResp = await fetch(embedUrl, {
-    signal: AbortSignal.timeout(5500),
+  const embedResp = await chromeFetch(embedUrl, {
     headers: { 'User-Agent': UA, Referer: current },
   });
-  if (!embedResp.ok) return null;
+  if (!embedResp.ok) {
+    console.warn('[AnimeHLS] player embed status:', embedResp.status);
+    return null;
+  }
   const embedHtml = await embedResp.text();
   const blobMatch = embedHtml.match(
     /_juicycodes\(\s*((?:"[A-Za-z0-9+/=_-]+"\s*\+\s*)+"[A-Za-z0-9+/=_-]+")\s*\)/
@@ -444,12 +502,13 @@ const walkZipperToMaster = async (zipperUrl) => {
 
   const masterUrl = masterMatch[1].replace(/\\\//g, '/');
 
-  // Verify master playlist actually responds with #EXTM3U
-  const checkResp = await fetch(masterUrl, {
-    signal: AbortSignal.timeout(4500),
+  const checkResp = await chromeFetch(masterUrl, {
     headers: { 'User-Agent': UA, Referer: ARGON_REFERER },
   });
-  if (!checkResp.ok) return null;
+  if (!checkResp.ok) {
+    console.warn('[AnimeHLS] master verify status:', checkResp.status);
+    return null;
+  }
   const checkBody = await checkResp.text();
   if (!checkBody.includes('#EXTM3U')) return null;
 
@@ -481,7 +540,6 @@ export const resolveRaretoonsStreams = async ({ anilistId, episode = 1, lang = '
     const filtered = rows.filter((r) => matchesLanguageFilter(r.lang, lang));
     if (filtered.length === 0) return [];
 
-    // Limit to one verified stream per language (max 4 parallel resolves to stay fast)
     const byLang = new Map();
     for (const r of filtered) {
       if (!byLang.has(r.lang) && byLang.size < 4) {
@@ -571,8 +629,7 @@ export const rewriteRaretoonsPlaylist = (playlistText, baseUrl) => {
 };
 
 export const fetchAndRewriteHlsManifest = async (targetUrl) => {
-  const resp = await fetch(targetUrl, {
-    signal: AbortSignal.timeout(10000),
+  const resp = await chromeFetch(targetUrl, {
     headers: { 'User-Agent': UA, Referer: ARGON_REFERER },
   });
   if (!resp.ok) {
@@ -607,7 +664,7 @@ export const streamHlsChild = async (targetUrl, ext, rtQuery, req, res) => {
       }
     }
 
-    const upstream = await fetch(targetUrl, {
+    const upstream = await chromeFetch(targetUrl, {
       signal: controller.signal,
       headers: {
         'User-Agent': UA,
