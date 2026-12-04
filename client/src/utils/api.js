@@ -31,8 +31,22 @@ export const getStreamEmbedUrl = (mediaType, playerId, season = 1, episode = 1, 
   return baseUrl;
 };
 
+const rawApiOrigin = (import.meta.env.VITE_API_URL || '')
+  .trim()
+  .replace(/\/+$/, '')
+  .replace(/\/api$/, '');
+
+export const API_ORIGIN = rawApiOrigin;
+
+export const resolveMediaUrl = (url) => {
+  if (!url) return '';
+  if (/^https?:\/\//i.test(url)) return url;
+  const normalizedPath = url.startsWith('/') ? url : `/${url}`;
+  return API_ORIGIN ? `${API_ORIGIN}${normalizedPath}` : normalizedPath;
+};
+
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: API_ORIGIN ? `${API_ORIGIN}/api` : '/api',
   withCredentials: true,
 });
 

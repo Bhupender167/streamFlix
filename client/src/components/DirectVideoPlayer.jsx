@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react';
 import Hls from 'hls.js';
+import { resolveMediaUrl } from '../utils/api';
 
 export default function DirectVideoPlayer({ stream, onReady, onError }) {
   const videoRef = useRef(null);
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !stream?.playUrl) return;
+    const playUrl = resolveMediaUrl(stream?.playUrl);
+    if (!video || !playUrl) return;
 
     let hls = null;
     let cancelled = false;
@@ -28,7 +30,7 @@ export default function DirectVideoPlayer({ stream, onReady, onError }) {
           enableWorker: true,
           lowLatencyMode: false,
         });
-        hls.loadSource(stream.playUrl);
+        hls.loadSource(playUrl);
         hls.attachMedia(video);
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
           if (!cancelled) {
@@ -42,12 +44,12 @@ export default function DirectVideoPlayer({ stream, onReady, onError }) {
           }
         });
       } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-        video.src = stream.playUrl;
+        video.src = playUrl;
       } else if (onError) {
         onError('HLS is not supported in this browser.');
       }
     } else {
-      video.src = stream.playUrl;
+      video.src = playUrl;
     }
 
     return () => {
@@ -76,7 +78,7 @@ export default function DirectVideoPlayer({ stream, onReady, onError }) {
         <track
           key={sub.url}
           kind="subtitles"
-          src={sub.url}
+          src={resolveMediaUrl(sub.url)}
           label={sub.label}
           default={idx === 0}
         />

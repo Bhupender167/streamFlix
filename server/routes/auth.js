@@ -8,6 +8,17 @@ const router = express.Router();
 
 const AVATAR_PRESETS = NETFLIX_AVATARS;
 
+const getCookieOptions = (req) => {
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const isHttps = Boolean(req.secure || forwardedProto === 'https');
+  return {
+    httpOnly: true,
+    sameSite: isHttps ? 'none' : 'lax',
+    secure: isHttps,
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  };
+};
+
 const sanitizeUser = (user) => ({
   _id: user._id,
   name: user.name,
@@ -58,11 +69,7 @@ router.post('/register', async (req, res) => {
     });
 
     const token = generateToken(user._id);
-    res.cookie('token', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie('token', token, getCookieOptions(req));
 
     res.status(201).json({ token, user: sanitizeUser(user) });
   } catch (error) {
@@ -103,11 +110,7 @@ router.post('/login', async (req, res) => {
     await user.save();
 
     const token = generateToken(user._id);
-    res.cookie('token', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie('token', token, getCookieOptions(req));
 
     res.json({ token, user: sanitizeUser(user) });
   } catch (error) {
@@ -117,7 +120,8 @@ router.post('/login', async (req, res) => {
 
 // POST /api/auth/logout
 router.post('/logout', (req, res) => {
-  res.clearCookie('token');
+  const { maxAge, ...clearOpts } = getCookieOptions(req);
+  res.clearCookie('token', clearOpts);
   res.json({ message: 'Logged out successfully.' });
 });
 
