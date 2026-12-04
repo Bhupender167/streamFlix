@@ -14,23 +14,6 @@ export const getBackdropUrl = (path, size = 'original') => {
   return `${TMDB_IMAGE_BASE}/${size}${path}`;
 };
 
-export const getStreamEmbedUrl = (mediaType, playerId, season = 1, episode = 1, subtitleInfoUrl = '') => {
-  if (mediaType === 'anime') {
-    return `https://animeembed.com/embed/ani/${playerId}/${episode || 1}`;
-  }
-
-  const safeType = mediaType === 'tv' ? 'tv' : 'movie';
-  const baseUrl =
-    safeType === 'tv'
-      ? `https://vidsrc.mov/embed/tv/${playerId}/${season}/${episode}`
-      : `https://vidsrc.mov/embed/movie/${playerId}`;
-
-  if (subtitleInfoUrl && subtitleInfoUrl.trim()) {
-    return `${baseUrl}?sub.info=${encodeURIComponent(subtitleInfoUrl.trim())}`;
-  }
-  return baseUrl;
-};
-
 const rawApiOrigin = (import.meta.env.VITE_API_URL || '')
   .trim()
   .replace(/\/+$/, '')

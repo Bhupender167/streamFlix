@@ -18,7 +18,6 @@ import userRoutes from './routes/user.js';
 import adminRoutes from './routes/admin.js';
 import streamRoutes from './routes/stream.js';
 import anilistRoutes from './routes/anilist.js';
-import providersRoutes from './routes/providers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -39,19 +38,7 @@ app.use(
   })
 );
 
-app.use(
-  compression({
-    filter: (req, res) => {
-      if (
-        req.path.startsWith('/api/providers/play') ||
-        req.path.startsWith('/api/providers/segment')
-      ) {
-        return false;
-      }
-      return compression.filter(req, res);
-    },
-  })
-);
+app.use(compression());
 
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
   .split(',')
@@ -90,10 +77,6 @@ const apiLimiter = rateLimit({
   max: 400,
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) =>
-    req.path.startsWith('/providers/play') ||
-    req.path.startsWith('/providers/segment') ||
-    req.path.startsWith('/providers/sub'),
   message: { message: 'Too many requests, please try again shortly.' },
 });
 
@@ -125,7 +108,6 @@ app.use('/api/user', userRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/stream', streamRoutes);
 app.use('/api/anilist', anilistRoutes);
-app.use('/api/providers', providersRoutes);
 
 // Return JSON 404 for unknown API paths
 app.use('/api/*', (req, res) => {
