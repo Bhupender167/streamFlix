@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Shield, ShieldOff, Lock, Ban, EyeOff, Plus, Trash2, RotateCcw, ChevronRight } from 'lucide-react';
+import { Shield, ShieldOff, Lock, ShieldAlert, Ban, EyeOff, Plus, Trash2, RotateCcw, ChevronRight } from 'lucide-react';
 import { useShields } from '../context/ShieldContext';
 
 export default function ShieldBadge({ compact = false }) {
@@ -146,6 +146,22 @@ export default function ShieldBadge({ compact = false }) {
                 checked={config.blockPopups}
                 onChange={(e) => updateSetting('blockPopups', e.target.checked)}
                 className="accent-orange-500 w-4 h-4 cursor-pointer"
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-2 cursor-pointer" title="Some video players refuse playback when iframe sandbox is enabled">
+              <span className="flex items-center gap-2 text-xs text-zinc-200">
+                <ShieldAlert className="w-3.5 h-3.5 text-orange-400 shrink-0" />
+                <span>
+                  Strict Iframe Sandbox
+                  <span className="block text-[10px] text-zinc-400">May trigger sandbox warning on some servers</span>
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={Boolean(config.strictSandbox)}
+                onChange={(e) => updateSetting('strictSandbox', e.target.checked)}
+                className="accent-orange-500 w-4 h-4 cursor-pointer shrink-0"
               />
             </label>
 

@@ -23,6 +23,10 @@ const rewriteBackupEmbedHtml = (rawHtml, routePath) => {
   html = html.replace(/Olly\s*Embed(?!\.pages\.dev)/gi, 'StreamFlix');
   html = html.replace(/<title>[\s\S]*?<\/title>/i, '<title>StreamFlix Player</title>');
   html = html.replace(/(href|src)=(["'])\/(?!\/)([^"']*)\2/gi, `$1=$2${OLLY_ORIGIN}/$3$2`);
+  html = html.replace(
+    /allow=(["'])autoplay;\s*encrypted-media\1/gi,
+    'allow=$1autoplay *; fullscreen *; encrypted-media *; picture-in-picture *$1'
+  );
 
   const injection = `<style id="sf-embed-clean">
 .overlay-brand,.overlay-brand *,.loader-text,#playerHomeBtn,.navbar,footer,.footer{display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;}

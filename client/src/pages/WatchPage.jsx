@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -16,6 +16,8 @@ import {
   Globe,
   Server,
   RefreshCw,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import api, { resolveMediaUrl, getBackdropUrl } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
@@ -57,6 +59,37 @@ export default function WatchPage() {
   const [loading, setLoading] = useState(true);
   const [playerLoading, setPlayerLoading] = useState(true);
   const [showForceReveal, setShowForceReveal] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const playerWrapRef = useRef(null);
+
+  useEffect(() => {
+    const syncFs = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement || document.webkitFullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', syncFs);
+    document.addEventListener('webkitfullscreenchange', syncFs);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFs);
+      document.removeEventListener('webkitfullscreenchange', syncFs);
+    };
+  }, []);
+
+  const toggleFullscreen = async () => {
+    const el = playerWrapRef.current;
+    if (!el) return;
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } else if (el.requestFullscreen) {
+        await el.requestFullscreen();
+      } else if (el.webkitRequestFullscreen) {
+        el.webkitRequestFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen rejection by browser policy
+    }
+  };
 
   const activeServer = servers[selectedServerIdx] || servers[0] || null;
   const activeEmbedSrc = activeServer?.embedPath
@@ -372,6 +405,15 @@ export default function WatchPage() {
               </button>
             </>
           )}
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-xs font-medium cursor-pointer"
+            title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Player'}
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            {isFullscreen ? 'Exit Full' : 'Fullscreen'}
+          </button>
         </div>
       </div>
 
@@ -414,7 +456,14 @@ export default function WatchPage() {
 
       {/* Main Cinema Player */}
       <div className="w-full bg-black flex justify-center">
-        <div className="w-full max-w-[1440px] aspect-video bg-black relative overflow-hidden">
+        <div
+          ref={playerWrapRef}
+          className={
+            isFullscreen
+              ? 'w-screen h-screen bg-black relative overflow-hidden'
+              : 'w-full max-w-[1440px] aspect-video bg-black relative overflow-hidden'
+          }
+        >
           {playerMode === 'trailer' && details?.videos?.[0]?.key ? (
             <iframe
               key={`yt-${details.videos[0].key}`}
@@ -423,7 +472,7 @@ export default function WatchPage() {
               className="w-full h-full border-0"
               onLoad={() => setTimeout(() => setPlayerLoading(false), 250)}
               allowFullScreen
-              allow="autoplay; fullscreen; encrypted-media"
+              allow="autoplay *; fullscreen *; encrypted-media *; picture-in-picture *; accelerometer *; gyroscope *"
             />
           ) : activeEmbedSrc ? (
             <iframe
@@ -434,7 +483,7 @@ export default function WatchPage() {
               onLoad={() => setTimeout(() => setPlayerLoading(false), 350)}
               sandbox={sandboxAttr}
               allowFullScreen
-              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+              allow="autoplay *; fullscreen *; encrypted-media *; picture-in-picture *; accelerometer *; gyroscope *"
               referrerPolicy="origin"
             />
           ) : null}
