@@ -220,12 +220,14 @@ router.get('/servers', async (req, res) => {
         });
       }
 
+      const trace = req.query.trace === '1' ? [] : null;
       const [hlsResults, checkedEmbeds] = await Promise.all([
         resolveRaretoonsStreams({
           anilistId: cleanId,
           episode,
           lang,
           title,
+          trace,
         }),
         Promise.all(
           animeCandidates.map(async (item) => {
@@ -234,6 +236,7 @@ router.get('/servers', async (req, res) => {
           })
         ),
       ]);
+      if (trace) req._hlsTrace = trace;
 
       for (const hls of hlsResults) {
         candidates.push({
@@ -271,7 +274,7 @@ router.get('/servers', async (req, res) => {
     );
 
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ servers });
+    res.json(req._hlsTrace ? { servers, trace: req._hlsTrace } : { servers });
   } catch (error) {
     console.error('[Stream] Failed to resolve servers:', error.message);
     res.status(500).json({ message: 'Unable to load playback servers.', servers: [] });
