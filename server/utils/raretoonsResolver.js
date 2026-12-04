@@ -23,7 +23,9 @@ try {
 
 const chromeFetch = async (url, options = {}) => {
   if (chromeClient) {
-    return chromeClient.fetch(url, options);
+    const cleanHeaders = { ...(options.headers || {}) };
+    delete cleanHeaders['User-Agent'];
+    return chromeClient.fetch(url, { ...options, headers: cleanHeaders });
   }
   return fetch(url, {
     ...options,
