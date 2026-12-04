@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { InfoModalProvider } from './context/InfoModalContext';
+import { ShieldProvider } from './context/ShieldContext';
 import Navbar from './components/Navbar';
 import InfoModal from './components/InfoModal';
 
@@ -74,31 +75,33 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <InfoModalProvider>
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
-              <Route path="/login" element={<PublicAuthRoute />} />
-              <Route path="/profiles" element={<ProtectedProfilesRoute />} />
-              <Route path="/watch/:mediaType/:id" element={<ProtectedWatchRoute />} />
-              <Route path="/watch/:mediaType/:id/:episode" element={<ProtectedWatchRoute />} />
-              <Route path="/watch/:mediaType/:id/:season/:episode" element={<ProtectedWatchRoute />} />
+        <ShieldProvider>
+          <InfoModalProvider>
+            <Suspense fallback={<PageLoader />}>
+              <Routes>
+                <Route path="/login" element={<PublicAuthRoute />} />
+                <Route path="/profiles" element={<ProtectedProfilesRoute />} />
+                <Route path="/watch/:mediaType/:id" element={<ProtectedWatchRoute />} />
+                <Route path="/watch/:mediaType/:id/:episode" element={<ProtectedWatchRoute />} />
+                <Route path="/watch/:mediaType/:id/:season/:episode" element={<ProtectedWatchRoute />} />
 
-              <Route element={<ProtectedShell />}>
-                <Route path="/" element={<HomePage />} />
-                <Route path="/movies" element={<BrowsePage type="movie" />} />
-                <Route path="/series" element={<BrowsePage type="tv" />} />
-                <Route path="/anime" element={<BrowsePage type="anime" />} />
-                <Route path="/new" element={<BrowsePage type="new" />} />
-                <Route path="/search" element={<SearchPage />} />
-                <Route path="/my-list" element={<MyListPage />} />
-                <Route path="/history" element={<WatchHistoryPage />} />
-                <Route path="/admin" element={<AdminRoute />} />
-              </Route>
+                <Route element={<ProtectedShell />}>
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/movies" element={<BrowsePage type="movie" />} />
+                  <Route path="/series" element={<BrowsePage type="tv" />} />
+                  <Route path="/anime" element={<BrowsePage type="anime" />} />
+                  <Route path="/new" element={<BrowsePage type="new" />} />
+                  <Route path="/search" element={<SearchPage />} />
+                  <Route path="/my-list" element={<MyListPage />} />
+                  <Route path="/history" element={<WatchHistoryPage />} />
+                  <Route path="/admin" element={<AdminRoute />} />
+                </Route>
 
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
-        </InfoModalProvider>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </InfoModalProvider>
+        </ShieldProvider>
       </AuthProvider>
     </BrowserRouter>
   );

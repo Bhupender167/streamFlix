@@ -38,6 +38,11 @@ app.use(
   })
 );
 
+app.use((req, res, next) => {
+  res.setHeader('Permissions-Policy', 'interest-cohort=(), browsing-topics=()');
+  next();
+});
+
 app.use(compression());
 
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')

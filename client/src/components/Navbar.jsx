@@ -12,6 +12,7 @@ import {
   Menu,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import ShieldBadge from './ShieldBadge';
 
 export default function Navbar() {
   const { user, activeProfile, logout } = useAuth();
@@ -97,6 +98,9 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
+          {/* Brave-style Ad & Tracker Shield */}
+          <ShieldBadge compact />
+
           {/* Single Search Icon navigating to dedicated Search page */}
           {!isSearchPage && (
             <Link
