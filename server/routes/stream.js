@@ -162,6 +162,10 @@ router.get('/servers', async (req, res) => {
       const primaryUrl = subInfo
         ? `${primaryBase}?sub.info=${encodeURIComponent(subInfo)}`
         : primaryBase;
+      const cinesrcUrl =
+        mediaType === 'tv'
+          ? `https://cinesrc.st/embed/tv/${cleanId}?s=${season}&e=${episode}`
+          : `https://cinesrc.st/embed/movie/${cleanId}`;
 
       candidates.push(
         {
@@ -171,6 +175,11 @@ router.get('/servers', async (req, res) => {
         },
         {
           url: `https://embed.vidrift.net/embed/${mediaPath}`,
+          audio: 'HD',
+          supportsSubtitles: false,
+        },
+        {
+          url: cinesrcUrl,
           audio: 'HD',
           supportsSubtitles: false,
         },
