@@ -45,25 +45,6 @@ function AdminRoute() {
   return <AdminDashboardPage />;
 }
 
-function ProtectedWatchRoute() {
-  const { user, loading } = useAuth();
-  if (loading) return <PageLoader />;
-  if (!user) return <Navigate to="/login" replace />;
-  return (
-    <>
-      <WatchPage />
-      <InfoModal />
-    </>
-  );
-}
-
-function ProtectedProfilesRoute() {
-  const { user, loading } = useAuth();
-  if (loading) return <PageLoader />;
-  if (!user) return <Navigate to="/login" replace />;
-  return <ProfilesPage />;
-}
-
 function PublicAuthRoute() {
   const { user, loading } = useAuth();
   if (loading) return <PageLoader />;
@@ -80,13 +61,13 @@ export default function App() {
             <Suspense fallback={<PageLoader />}>
               <Routes>
                 <Route path="/login" element={<PublicAuthRoute />} />
-                <Route path="/profiles" element={<ProtectedProfilesRoute />} />
-                <Route path="/watch/:mediaType/:id" element={<ProtectedWatchRoute />} />
-                <Route path="/watch/:mediaType/:id/:episode" element={<ProtectedWatchRoute />} />
-                <Route path="/watch/:mediaType/:id/:season/:episode" element={<ProtectedWatchRoute />} />
 
                 <Route element={<ProtectedShell />}>
                   <Route path="/" element={<HomePage />} />
+                  <Route path="/profiles" element={<ProfilesPage />} />
+                  <Route path="/watch/:mediaType/:id" element={<WatchPage />} />
+                  <Route path="/watch/:mediaType/:id/:episode" element={<WatchPage />} />
+                  <Route path="/watch/:mediaType/:id/:season/:episode" element={<WatchPage />} />
                   <Route path="/movies" element={<BrowsePage type="movie" />} />
                   <Route path="/series" element={<BrowsePage type="tv" />} />
                   <Route path="/anime" element={<BrowsePage type="anime" />} />

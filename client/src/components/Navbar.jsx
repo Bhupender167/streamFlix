@@ -10,6 +10,7 @@ import {
   Bookmark,
   ChevronDown,
   Menu,
+  Home,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import ShieldBadge from './ShieldBadge';
@@ -71,6 +72,17 @@ export default function Navbar() {
               STREAMFLIX
             </span>
           </Link>
+
+          {!isHome && (
+            <Link
+              to="/"
+              className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition shrink-0"
+              aria-label="Go to Home"
+            >
+              <Home className="w-3.5 h-3.5" />
+              <span>Home</span>
+            </Link>
+          )}
 
           <nav className="hidden lg:flex items-center gap-5 whitespace-nowrap">
             <NavLink to="/" end className={navLinkClass}>

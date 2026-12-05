@@ -23,7 +23,6 @@ import api, { resolveMediaUrl, getBackdropUrl } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { useInfoModal } from '../context/InfoModalContext';
 import { useShields } from '../context/ShieldContext';
-import ShieldBadge from '../components/ShieldBadge';
 
 const ANIME_AUDIO_MODES = [
   { code: 'all', label: 'All' },
@@ -240,7 +239,7 @@ export default function WatchPage() {
   const maxEpInSeason = episodes.length || 1;
 
   return (
-    <div className="min-h-screen bg-[#0c0c0c] text-white flex flex-col">
+    <div className="min-h-screen bg-[#0c0c0c] text-white flex flex-col pt-16">
       {/* Top Player Control Bar */}
       <div className="px-4 md:px-8 py-3.5 bg-[#141414] border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -281,9 +280,6 @@ export default function WatchPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Brave-style Ad & Popup Shield */}
-          <ShieldBadge compact />
-
           {/* Anonymous Server / Trailer Switcher */}
           <div className="flex items-center gap-1.5 bg-zinc-900 border border-white/15 rounded px-2.5 py-1.5">
             <MonitorPlay className="w-3.5 h-3.5 text-zinc-400" />
