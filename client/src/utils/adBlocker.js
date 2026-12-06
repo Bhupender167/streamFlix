@@ -1,4 +1,5 @@
-// StreamFlix Shields — Brave-inspired Client Ad, Tracker, Popup & Cosmetic Filter Engine
+// StreamFlix Shields — Brave Filter Lists + @ghostery/adblocker Client Engine
+import { FiltersEngine, Request } from '@ghostery/adblocker';
 
 export const DEFAULT_SHIELD_CONFIG = {
   enabled: true,
@@ -172,6 +173,13 @@ let activeConfig = { ...DEFAULT_SHIELD_CONFIG };
 let installed = false;
 let observer = null;
 let styleEl = null;
+let braveEngine = null;
+let braveEngineLoading = false;
+let braveEngineStatus = {
+  loaded: false,
+  label: 'Initializing Brave Filter Lists...',
+  lists: ['brave-main-list', 'easylist', 'easyprivacy', 'coin-miners', 'brave-unbreak'],
+};
 
 const stats = {
   totalBlocked: 0,
@@ -202,6 +210,9 @@ export const getShieldStats = () => ({
   trackersBlocked: stats.trackersBlocked,
   popupsBlocked: stats.popupsBlocked,
   cosmeticHidden: stats.cosmeticHidden,
+  engineLoaded: braveEngineStatus.loaded,
+  engineLabel: braveEngineStatus.label,
+  engineLists: braveEngineStatus.lists,
   recent: [...stats.recent],
   topHosts: Object.entries(stats.hostCounts)
     .sort((a, b) => b[1] - a[1])
@@ -256,7 +267,7 @@ const recordBlocked = (rawUrl, category = 'ad', method = 'network') => {
 const matchesHost = (hostname, domain) =>
   hostname === domain || hostname.endsWith(`.${domain}`);
 
-export const matchAdRule = (rawUrl) => {
+export const matchAdRule = (rawUrl, resourceType = 'other') => {
   if (!rawUrl || typeof rawUrl !== 'string') return null;
   if (rawUrl.startsWith('data:') || rawUrl.startsWith('blob:')) return null;
 
@@ -267,8 +278,12 @@ export const matchAdRule = (rawUrl) => {
     return null;
   }
 
-  // Never block same-origin API/app requests
-  if (parsed.origin === window.location.origin || parsed.pathname.startsWith('/api/')) {
+  // Never block same-origin API/app/shield-engine requests
+  if (
+    parsed.origin === window.location.origin ||
+    parsed.pathname.startsWith('/api/') ||
+    parsed.pathname.startsWith('/shields/')
+  ) {
     return null;
   }
 
@@ -281,6 +296,33 @@ export const matchAdRule = (rawUrl) => {
     const clean = String(custom || '').trim().toLowerCase();
     if (clean && matchesHost(host, clean)) {
       return { category: 'ad', rule: `custom:${clean}` };
+    }
+  }
+
+  if (braveEngine) {
+    try {
+      const matchRes = braveEngine.match(
+        Request.fromRawDetails({
+          url: parsed.href,
+          sourceUrl: window.location.href,
+          type: resourceType,
+        })
+      );
+      if (matchRes?.match) {
+        const isPopup = /popunder|popads|clickunder/i.test(parsed.href);
+        const isTracker =
+          TRACKER_HOSTS.some((d) => matchesHost(host, d)) ||
+          /analytics|telemetry|beacon|pixel|gtm|gtag|segment|mixpanel|hotjar/i.test(parsed.href);
+        return {
+          category: isPopup ? 'popup' : isTracker ? 'tracker' : 'ad',
+          rule: matchRes.filter?.toString?.() || host,
+        };
+      }
+      if (matchRes?.exception) {
+        return null;
+      }
+    } catch {
+      // fall through to core lists
     }
   }
 
@@ -306,14 +348,58 @@ const applyCosmeticStyles = () => {
   if (typeof document === 'undefined') return;
   const shouldEnable = activeConfig.enabled && activeConfig.cosmeticFiltering;
 
-  if (shouldEnable && !styleEl) {
-    styleEl = document.createElement('style');
-    styleEl.id = 'streamflix-cosmetic-shield';
-    styleEl.textContent = COSMETIC_CSS;
-    (document.head || document.documentElement).appendChild(styleEl);
+  if (shouldEnable) {
+    let extraCosmetic = '';
+    if (braveEngine) {
+      try {
+        const hostname = window.location.hostname || '';
+        const domain = hostname.split('.').slice(-2).join('.');
+        const res = braveEngine.getCosmeticsFilters({
+          url: window.location.href,
+          hostname,
+          domain,
+        });
+        if (res?.styles) extraCosmetic = `\n${res.styles}`;
+      } catch {
+        // ignore cosmetic errors
+      }
+    }
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = 'streamflix-cosmetic-shield';
+      (document.head || document.documentElement).appendChild(styleEl);
+    }
+    styleEl.textContent = `${COSMETIC_CSS}${extraCosmetic}`;
   } else if (!shouldEnable && styleEl) {
     styleEl.remove();
     styleEl = null;
+  }
+};
+
+const loadBraveEngine = async (fetchFn) => {
+  if (braveEngine || braveEngineLoading || typeof window === 'undefined') return;
+  braveEngineLoading = true;
+  try {
+    const res = await fetchFn('/shields/brave-engine.bin', { cache: 'force-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const buf = await res.arrayBuffer();
+    braveEngine = FiltersEngine.deserialize(new Uint8Array(buf));
+    braveEngineStatus = {
+      loaded: true,
+      label: 'Brave Lists + @ghostery/adblocker',
+      lists: ['brave-main-list', 'easylist', 'easyprivacy', 'coin-miners', 'brave-unbreak'],
+    };
+    applyCosmeticStyles();
+    notifyListeners();
+  } catch {
+    braveEngineStatus = {
+      loaded: false,
+      label: 'Fallback Core Rules',
+      lists: [],
+    };
+    notifyListeners();
+  } finally {
+    braveEngineLoading = false;
   }
 };
 
@@ -336,12 +422,13 @@ export const installAdBlockEngine = (initialConfig = DEFAULT_SHIELD_CONFIG) => {
   if (installed || typeof window === 'undefined') return;
   installed = true;
 
-  // 1. Network fetch interceptor
+  // 1. Network fetch interceptor & async Brave engine bootstrap
   const nativeFetch = window.fetch.bind(window);
+  loadBraveEngine(nativeFetch);
   window.fetch = async (input, init) => {
     const url = typeof input === 'string' ? input : input?.url || '';
     if (shouldFilterNetwork()) {
-      const hit = matchAdRule(url);
+      const hit = matchAdRule(url, 'fetch');
       if (hit) {
         recordBlocked(url, hit.category, 'fetch');
         return new Response('', { status: 204, statusText: 'Blocked by StreamFlix Shields' });
@@ -356,7 +443,7 @@ export const installAdBlockEngine = (initialConfig = DEFAULT_SHIELD_CONFIG) => {
   XMLHttpRequest.prototype.open = function (method, url, ...rest) {
     this.__sfBlocked = false;
     if (shouldFilterNetwork()) {
-      const hit = matchAdRule(String(url || ''));
+      const hit = matchAdRule(String(url || ''), 'xhr');
       if (hit) {
         this.__sfBlocked = true;
         this.__sfBlockedUrl = String(url || '');
@@ -378,7 +465,7 @@ export const installAdBlockEngine = (initialConfig = DEFAULT_SHIELD_CONFIG) => {
     const nativeBeacon = navigator.sendBeacon.bind(navigator);
     navigator.sendBeacon = (url, data) => {
       if (shouldFilterNetwork()) {
-        const hit = matchAdRule(String(url || ''));
+        const hit = matchAdRule(String(url || ''), 'ping');
         if (hit) {
           recordBlocked(String(url || ''), hit.category, 'beacon');
           return true;
@@ -406,7 +493,7 @@ export const installAdBlockEngine = (initialConfig = DEFAULT_SHIELD_CONFIG) => {
       const anchor = e.target?.closest?.('a[href]');
       if (!anchor) return;
       const href = anchor.getAttribute('href') || '';
-      const hit = matchAdRule(href);
+      const hit = matchAdRule(href, 'document');
       if (hit) {
         e.preventDefault();
         e.stopPropagation();
@@ -426,7 +513,8 @@ export const installAdBlockEngine = (initialConfig = DEFAULT_SHIELD_CONFIG) => {
           const tag = node.tagName;
           if (shouldFilterNetwork() && (tag === 'SCRIPT' || tag === 'IFRAME' || tag === 'IMG')) {
             const src = node.getAttribute?.('src') || '';
-            const hit = matchAdRule(src);
+            const resType = tag === 'SCRIPT' ? 'script' : tag === 'IFRAME' ? 'sub_frame' : 'image';
+            const hit = matchAdRule(src, resType);
             if (hit) {
               recordBlocked(src, hit.category, tag.toLowerCase());
               node.remove();

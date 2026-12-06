@@ -1,6 +1,7 @@
 import express from 'express';
 import axios from 'axios';
 import crypto from 'crypto';
+import { getBraveEngineStatus, stripHtmlWithBraveEngine } from '../utils/braveShields.js';
 
 const router = express.Router();
 
@@ -292,7 +293,8 @@ router.get('/embed/:token', async (req, res) => {
         typeof resp.data === 'string' &&
         resp.data.toLowerCase().includes('<html')
       ) {
-        const cleanHtml = rewriteBackupEmbedHtml(resp.data, `${parsed.pathname}${parsed.search}`);
+        const rewritten = rewriteBackupEmbedHtml(resp.data, `${parsed.pathname}${parsed.search}`);
+        const cleanHtml = stripHtmlWithBraveEngine(rewritten, targetUrl);
         res.removeHeader('X-Frame-Options');
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         return res.status(200).send(cleanHtml);
@@ -303,6 +305,12 @@ router.get('/embed/:token', async (req, res) => {
   }
 
   return res.redirect(302, targetUrl);
+});
+
+// GET /api/stream/shields/status
+router.get('/shields/status', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(getBraveEngineStatus());
 });
 
 // GET /api/stream/movies/new?page=1

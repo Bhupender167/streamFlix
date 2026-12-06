@@ -107,6 +107,9 @@ export default function ShieldBadge({ compact = false }) {
               <p className="text-[11px] text-zinc-400 mt-1">
                 Trackers, ads &amp; popups blocked
               </p>
+              <p className="text-[10px] text-orange-300/90 mt-1 font-medium">
+                Engine: {stats.engineLabel || 'Loading Brave Filter Lists...'}
+              </p>
             </div>
             {stats.totalBlocked > 0 && (
               <button
