@@ -18,6 +18,7 @@ const buildFallbackHome = () => {
     hero: FALLBACK_TITLES[0],
     rows: [
       { id: 'top10', title: 'Top 10 in StreamFlix Today', variant: 'top10', items: all.slice(0, 10) },
+      { id: 'featured-picks', title: 'Featured Spotlight', items: all.filter((i) => i.id === 70523 || i.id === 1400940) },
       { id: 'trending-movies', title: 'Trending Movies Now', items: movies },
       { id: 'trending-tv', title: 'Binge-Worthy TV Series', items: series },
       { id: 'scifi', title: 'Sci-Fi & Cyberpunk Worlds', items: all.filter((i) => i.genreIds.includes(878) || i.genreIds.includes(10765)) },
@@ -45,6 +46,8 @@ router.get('/home', async (req, res) => {
       documentaries,
       hindiMovies,
       hindiTv,
+      darkDetail,
+      clayfaceDetail,
     ] = await Promise.all([
       fetchTMDB('/trending/movie/week'),
       fetchTMDB('/trending/tv/week'),
@@ -60,6 +63,8 @@ router.get('/home', async (req, res) => {
       fetchTMDB('/discover/movie', { with_genres: '99', sort_by: 'popularity.desc' }),
       fetchTMDB('/discover/movie', { with_original_language: 'hi', sort_by: 'popularity.desc' }),
       fetchTMDB('/discover/tv', { with_original_language: 'hi', sort_by: 'popularity.desc' }),
+      fetchTMDB('/tv/70523').catch(() => null),
+      fetchTMDB('/movie/1400940').catch(() => null),
     ]);
 
     const heroCandidates = (trendingAll.results || []).filter(
@@ -101,11 +106,19 @@ router.get('/home', async (req, res) => {
         })
         .map((i) => normalizeItem(i, fallbackType));
 
+    const featuredItems = [
+      darkDetail ? normalizeItem(darkDetail, 'tv') : normalizeItem(getFallbackDetails('tv', 70523), 'tv'),
+      clayfaceDetail
+        ? normalizeItem(clayfaceDetail, 'movie')
+        : normalizeItem(getFallbackDetails('movie', 1400940), 'movie'),
+    ].filter(Boolean);
+
     res.json({
       source: 'live',
       hero: heroDetail,
       rows: [
         { id: 'top10', title: 'Top 10 in StreamFlix Today', variant: 'top10', items: mapList(trendingAll).slice(0, 10) },
+        { id: 'featured-picks', title: 'Featured Spotlight', items: featuredItems },
         { id: 'trending-movies', title: 'Trending Movies Now', items: mapList(trendingMovies, 'movie') },
         { id: 'hindi-movies', title: 'Hindi & Bollywood Hits', items: mapList(hindiMovies, 'movie') },
         { id: 'hindi-tv', title: 'Hindi Web Series & Shows', items: mapList(hindiTv, 'tv') },

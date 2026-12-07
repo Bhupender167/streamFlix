@@ -137,6 +137,39 @@ const checkGenericUrlReachable = async (url) => {
   }
 };
 
+const EXPLICIT_MEDIA_EMBEDS = [
+  {
+    mediaType: 'tv',
+    id: '70523', // Dark
+    season: 1,
+    episode: 1,
+    url: 'https://playdrive.vip/e/AQBXzAAAAGq6Hw/s-01/ep-01',
+    audio: 'HD',
+    supportsSubtitles: false,
+  },
+  {
+    mediaType: 'movie',
+    id: '1400940', // Clayface
+    url: 'https://playdrive.vip/e/AQIUY1AAAFsqWw',
+    audio: 'EN / HI',
+    supportsSubtitles: false,
+  },
+];
+
+const getExplicitEmbedCandidates = (mediaType, cleanId, season, episode) =>
+  EXPLICIT_MEDIA_EMBEDS.filter((entry) => {
+    if (entry.mediaType !== mediaType || entry.id !== cleanId) return false;
+    if (mediaType === 'tv') {
+      if (entry.season != null && entry.season !== season) return false;
+      if (entry.episode != null && entry.episode !== episode) return false;
+    }
+    return true;
+  }).map(({ url, audio, supportsSubtitles }) => ({
+    url,
+    audio,
+    supportsSubtitles: Boolean(supportsSubtitles),
+  }));
+
 // GET /api/stream/servers?mediaType=movie|tv|anime&id=...&season=1&episode=1&lang=all&subInfo=...
 // Returns anonymous server labels (Server 1, Server 2...) and encrypted opaque /api/stream/embed/:token paths
 // so neither embed player names nor external endpoints are exposed to the client.
@@ -161,6 +194,7 @@ router.get('/servers', async (req, res) => {
     const candidates = [];
 
     if (mediaType === 'movie' || mediaType === 'tv') {
+      const explicitCandidates = getExplicitEmbedCandidates(mediaType, cleanId, season, episode);
       const mediaPath =
         mediaType === 'tv' ? `tv/${cleanId}/${season}/${episode}` : `movie/${cleanId}`;
       const primaryBase = `https://vidsrc.mov/embed/${mediaPath}`;
@@ -173,6 +207,7 @@ router.get('/servers', async (req, res) => {
           : `https://cinesrc.st/embed/movie/${cleanId}`;
 
       candidates.push(
+        ...explicitCandidates,
         {
           url: primaryUrl,
           audio: 'HD',

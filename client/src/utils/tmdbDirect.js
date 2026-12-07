@@ -51,6 +51,8 @@ export const tryDirectTMDBHome = async () => {
     crimeTv,
     horrorMovies,
     animation,
+    darkDetail,
+    clayfaceDetail,
   ] = await Promise.all([
     getDirect('/trending/all/day'),
     getDirect('/trending/movie/week'),
@@ -64,6 +66,8 @@ export const tryDirectTMDBHome = async () => {
     getDirect('/discover/tv', { with_genres: '80', sort_by: 'popularity.desc' }),
     getDirect('/discover/movie', { with_genres: '27', sort_by: 'popularity.desc' }),
     getDirect('/discover/movie', { with_genres: '16', sort_by: 'popularity.desc' }),
+    getDirect('/tv/70523').catch(() => null),
+    getDirect('/movie/1400940').catch(() => null),
   ]);
 
   const heroRaw = (trendingAll.results || []).find(
@@ -95,11 +99,51 @@ export const tryDirectTMDBHome = async () => {
       .filter((i) => i.media_type !== 'person' && (i.poster_path || i.backdrop_path))
       .map((i) => normalize(i, fallbackType));
 
+  const featuredItems = [
+    darkDetail
+      ? normalize(darkDetail, 'tv')
+      : {
+          id: 70523,
+          mediaType: 'tv',
+          title: 'Dark',
+          overview:
+            'A missing child sets four families on a frantic hunt for answers as they unearth a mind-bending mystery that spans three generations.',
+          posterPath: '/wiiyc3m6HKaQhFBYeuM7ySCNQsG.jpg',
+          backdropPath: '/3jDXL4Xvj3AzDOF6UH1xeyHW8MH.jpg',
+          voteAverage: 8.4,
+          voteCount: 6500,
+          releaseDate: '2017-12-01',
+          popularity: 820,
+          genreIds: [80, 18, 10765, 9648],
+          originalLanguage: 'de',
+          adult: false,
+        },
+    clayfaceDetail
+      ? normalize(clayfaceDetail, 'movie')
+      : {
+          id: 1400940,
+          mediaType: 'movie',
+          title: 'Clayface',
+          overview:
+            "A rising Gotham actor's desperate bid to save his career turns tragic when a radical treatment transforms his body into malleable clay.",
+          posterPath: '/9l1NuFjel2j89hiuiJbsxfblqjy.jpg',
+          backdropPath: '/egKlexikp6Gty2xgd7TacPnS3oF.jpg',
+          voteAverage: 7.5,
+          voteCount: 100,
+          releaseDate: '2026-10-19',
+          popularity: 780,
+          genreIds: [27, 53, 878],
+          originalLanguage: 'en',
+          adult: false,
+        },
+  ];
+
   return {
     source: 'live-browser',
     hero,
     rows: [
       { id: 'top10', title: 'Top 10 in StreamFlix Today', variant: 'top10', items: mapList(trendingAll).slice(0, 10) },
+      { id: 'featured-picks', title: 'Featured Spotlight', items: featuredItems },
       { id: 'trending-movies', title: 'Trending Movies Now', items: mapList(trendingMovies, 'movie') },
       { id: 'trending-tv', title: 'Binge-Worthy TV Series', items: mapList(trendingTv, 'tv') },
       { id: 'popular-movies', title: 'Blockbuster Movies', items: mapList(popularMovies, 'movie') },
