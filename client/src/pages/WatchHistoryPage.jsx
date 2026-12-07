@@ -28,15 +28,15 @@ export default function WatchHistoryPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#141414] pt-24 pb-16 px-4 md:px-10 max-w-[1400px] mx-auto">
+    <div className="min-h-screen bg-[#070a12] pt-24 pb-16 px-4 md:px-10 max-w-[1400px] mx-auto">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
-          <div className="flex items-center gap-2 text-[#E50914] mb-1">
+          <div className="flex items-center gap-2 text-cyan-400 mb-1">
             <History className="w-5 h-5" />
             <span className="text-xs font-bold uppercase tracking-widest">Activity Log</span>
           </div>
-          <h1 className="text-3xl font-bold text-white">Watch History</h1>
-          <p className="text-sm text-zinc-400 mt-1">
+          <h1 className="font-display text-3xl font-bold text-white">Watch History</h1>
+          <p className="text-sm text-slate-400 mt-1">
             Resume where you left off or review everything you have watched.
           </p>
         </div>
@@ -69,7 +69,7 @@ export default function WatchHistoryPage() {
                     await clearWatchHistory();
                     setConfirmClear(false);
                   }}
-                  className="px-3.5 py-1.5 rounded bg-[#E50914] text-white text-xs font-semibold cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer"
                 >
                   Confirm Clear All
                 </button>
@@ -102,7 +102,7 @@ export default function WatchHistoryPage() {
           </p>
           <Link
             to="/"
-            className="inline-block px-6 py-2.5 rounded bg-[#E50914] hover:bg-[#f6121d] text-white text-sm font-semibold transition"
+            className="inline-block px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-white text-sm font-semibold transition"
           >
             Start Watching
           </Link>
@@ -112,7 +112,7 @@ export default function WatchHistoryPage() {
           {filtered.map((entry) => (
             <div
               key={entry._id}
-              className="group flex flex-col sm:flex-row items-stretch sm:items-center gap-4 bg-[#1b1b1b] hover:bg-[#222222] border border-white/10 rounded-xl p-3.5 transition"
+              className="group flex flex-col sm:flex-row items-stretch sm:items-center gap-4 bg-[#0d1322] hover:bg-[#131c31] border border-white/10 rounded-xl p-3.5 transition"
             >
               <div
                 onClick={() => handleResume(entry)}
@@ -132,9 +132,9 @@ export default function WatchHistoryPage() {
                     <Play className="w-5 h-5 fill-black ml-0.5" />
                   </div>
                 </div>
-                <div className="absolute bottom-0 inset-x-0 h-1 bg-zinc-700">
+                <div className="absolute bottom-0 inset-x-0 h-1 bg-slate-700">
                   <div
-                    className="h-full bg-[#E50914]"
+                    className="h-full bg-gradient-to-r from-indigo-500 to-cyan-400"
                     style={{ width: `${entry.progressPercent || 20}%` }}
                   />
                 </div>
@@ -143,10 +143,10 @@ export default function WatchHistoryPage() {
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2 mb-1">
                   <span
-                    className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded ${
+                    className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full ${
                       entry.mediaType === 'anime'
                         ? 'bg-purple-500/20 text-purple-300'
-                        : 'bg-[#E50914]/20 text-[#ff5a62]'
+                        : 'bg-cyan-500/20 text-cyan-300'
                     }`}
                   >
                     {entry.mediaType === 'anime'

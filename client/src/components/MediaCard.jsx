@@ -52,7 +52,7 @@ export default function MediaCard({ item, rank = null, historyItem = null, fluid
         <span className="top10-number text-[128px] md:text-[152px] font-bold -mr-5 z-0 transition-transform duration-300 group-hover:scale-105">
           {rank}
         </span>
-        <div className="relative z-10 w-32 sm:w-36 md:w-40 aspect-[2/3] rounded-md overflow-hidden bg-zinc-900 shadow-lg border border-white/10 group-hover:border-white/40 transition-all duration-300 group-hover:scale-105">
+        <div className="relative z-10 w-32 sm:w-36 md:w-40 aspect-[2/3] rounded-xl overflow-hidden bg-[#0d1322] shadow-lg border border-white/10 group-hover:border-cyan-400/50 transition-all duration-300 group-hover:scale-105">
           <img
             src={getPosterUrl(item.posterPath, 'w342')}
             alt={item.title}
@@ -86,7 +86,7 @@ export default function MediaCard({ item, rank = null, historyItem = null, fluid
   return (
     <div
       onClick={handleInfo}
-      className={`group relative rounded-md overflow-hidden bg-zinc-900 border border-white/5 hover:border-white/30 shadow-md transition-all duration-300 md:hover:scale-[1.06] md:hover:z-20 cursor-pointer ${
+      className={`group relative rounded-xl overflow-hidden bg-[#0d1322] border border-white/10 hover:border-cyan-400/50 shadow-lg hover:shadow-cyan-500/10 transition-all duration-300 md:hover:-translate-y-1 md:hover:z-20 cursor-pointer ${
         fluid ? 'w-full' : 'shrink-0 w-[138px] sm:w-44 md:w-48'
       }`}
     >
@@ -134,9 +134,9 @@ export default function MediaCard({ item, rank = null, historyItem = null, fluid
               </span>
               <span>{historyItem.progressPercent || 20}%</span>
             </div>
-            <div className="w-full h-1 bg-zinc-700">
+            <div className="w-full h-1 bg-slate-700">
               <div
-                className="h-full bg-[#E50914]"
+                className="h-full bg-gradient-to-r from-indigo-500 to-cyan-400"
                 style={{ width: `${historyItem.progressPercent || 20}%` }}
               />
             </div>
@@ -170,12 +170,12 @@ export default function MediaCard({ item, rank = null, historyItem = null, fluid
             </button>
             <button
               onClick={handleLike}
-              className={`w-8 h-8 rounded-full bg-zinc-900/90 border flex items-center justify-center transition cursor-pointer ${
-                liked ? 'border-[#E50914] text-[#E50914]' : 'border-white/50 text-white hover:border-white'
+              className={`w-8 h-8 rounded-full bg-[#090d16]/90 border flex items-center justify-center transition cursor-pointer ${
+                liked ? 'border-cyan-400 text-cyan-400' : 'border-white/40 text-white hover:border-white'
               }`}
               title={liked ? 'Liked' : 'Like'}
             >
-              <ThumbsUp className={`w-3.5 h-3.5 ${liked ? 'fill-[#E50914]' : ''}`} />
+              <ThumbsUp className={`w-3.5 h-3.5 ${liked ? 'fill-cyan-400' : ''}`} />
             </button>
             <button
               onClick={handleInfo}

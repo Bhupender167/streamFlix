@@ -72,7 +72,7 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#141414] pb-16">
+    <div className="min-h-screen bg-[#070a12] pb-16">
       <HeroBillboard hero={catalog.hero} />
 
       <div className="-mt-12 md:-mt-20 relative z-20 space-y-2">
@@ -85,7 +85,7 @@ export default function HomePage() {
         )}
 
         {error && (
-          <div className="mx-4 md:mx-10 mb-6 p-4 rounded-lg bg-[#E50914]/15 border border-[#E50914]/50 text-sm text-red-200">
+          <div className="mx-4 md:mx-10 mb-6 p-4 rounded-xl bg-rose-500/15 border border-rose-500/50 text-sm text-rose-200">
             {error}
           </div>
         )}

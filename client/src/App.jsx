@@ -18,8 +18,8 @@ const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'));
 
 function PageLoader() {
   return (
-    <div className="min-h-screen bg-[#141414] flex items-center justify-center">
-      <div className="w-10 h-10 border-4 border-[#E50914] border-t-transparent rounded-full animate-spin" />
+    <div className="min-h-screen bg-[#070a12] flex items-center justify-center">
+      <div className="w-10 h-10 border-4 border-cyan-400 border-t-transparent rounded-full animate-spin" />
     </div>
   );
 }

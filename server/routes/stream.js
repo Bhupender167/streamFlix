@@ -1,7 +1,11 @@
 import express from 'express';
 import axios from 'axios';
 import crypto from 'crypto';
-import { getBraveEngineStatus, stripHtmlWithBraveEngine } from '../utils/braveShields.js';
+import {
+  getBraveEngineStatus,
+  checkRequestWithBrave,
+  stripHtmlWithBraveEngine,
+} from '../utils/braveShields.js';
 
 const router = express.Router();
 
@@ -311,6 +315,18 @@ router.get('/embed/:token', async (req, res) => {
 router.get('/shields/status', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json(getBraveEngineStatus());
+});
+
+// GET /api/stream/shields/check?url=...&sourceUrl=...&type=script
+router.get('/shields/check', (req, res) => {
+  const target = String(req.query.url || '').trim();
+  if (!target) {
+    return res.status(400).json({ message: 'url query param is required.' });
+  }
+  const sourceUrl = String(req.query.sourceUrl || '').trim();
+  const type = String(req.query.type || 'other').trim();
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(checkRequestWithBrave(target, sourceUrl, type));
 });
 
 // GET /api/stream/movies/new?page=1

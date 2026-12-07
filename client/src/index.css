@@ -4,18 +4,18 @@
   html,
   body {
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #141414;
-    color: #ffffff;
+    background-color: #070a12;
+    color: #f1f5f9;
     overflow-x: clip;
   }
 }
 
 .font-display {
-  font-family: 'Bebas Neue', 'Inter', sans-serif;
-  letter-spacing: 0.04em;
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  letter-spacing: -0.025em;
 }
 
-/* Hide scrollbars on horizontal Netflix rows */
+/* Hide scrollbars on horizontal carousels */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -30,20 +30,20 @@
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #141414;
+  background: #070a12;
 }
 ::-webkit-scrollbar-thumb {
-  background: #333333;
-  border-radius: 4px;
+  background: #1e293b;
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #555555;
+  background: #334155;
 }
 
 .top10-number {
-  -webkit-text-stroke: 3px rgba(255, 255, 255, 0.55);
-  color: #141414;
-  font-family: 'Bebas Neue', sans-serif;
+  -webkit-text-stroke: 2.5px rgba(34, 211, 238, 0.55);
+  color: #070a12;
+  font-family: 'Space Grotesk', sans-serif;
   line-height: 0.78;
   user-select: none;
 }

@@ -148,11 +148,11 @@ export default function SearchPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#141414] pt-24 pb-16 px-4 md:px-10 max-w-[1600px] mx-auto">
+    <div className="min-h-screen bg-[#070a12] pt-24 pb-16 px-4 md:px-10 max-w-[1600px] mx-auto">
       <div className="max-w-2xl mb-6">
-        <h1 className="text-2xl md:text-3xl font-bold text-white mb-4">Search StreamFlix</h1>
+        <h1 className="font-display text-2xl md:text-3xl font-bold text-white mb-4">Search Library</h1>
         <div className="relative">
-          <SearchIcon className="w-5 h-5 text-zinc-400 absolute left-4 top-1/2 -translate-y-1/2" />
+          <SearchIcon className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={query}
@@ -163,7 +163,7 @@ export default function SearchPage() {
                 : 'Search movies, TV series, or anime...'
             }
             autoFocus
-            className="w-full pl-12 pr-11 py-3.5 rounded-lg bg-[#222222] border border-white/15 focus:border-[#E50914] text-white text-base outline-none transition"
+            className="w-full pl-12 pr-11 py-3.5 rounded-xl bg-[#0d1322] border border-white/15 focus:border-cyan-400 text-white text-base outline-none transition shadow-inner"
           />
           {query && (
             <button

@@ -44,13 +44,13 @@ export default function ProfilesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#141414] flex flex-col items-center justify-center px-4 pt-20 pb-12">
-      <h1 className="text-3xl sm:text-5xl font-semibold text-white mb-10 text-center">
-        Who&apos;s watching?
+    <div className="min-h-screen bg-[#070a12] flex flex-col items-center justify-center px-4 pt-20 pb-12">
+      <h1 className="font-display text-3xl sm:text-5xl font-bold text-white mb-10 text-center">
+        Select a Profile
       </h1>
 
       {error && (
-        <p className="mb-5 text-sm text-[#ff5a62] bg-[#E50914]/15 px-4 py-2 rounded border border-[#E50914]/40">
+        <p className="mb-5 text-sm text-rose-200 bg-rose-500/15 px-4 py-2 rounded-xl border border-rose-500/40">
           {error}
         </p>
       )}
@@ -81,7 +81,7 @@ export default function ProfilesPage() {
             {managing && (user?.profiles?.length || 0) > 1 && (
               <button
                 onClick={() => handleDeleteProfile(profile._id)}
-                className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-[#E50914] text-white flex items-center justify-center shadow-lg hover:scale-110 transition cursor-pointer"
+                className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg hover:scale-110 transition cursor-pointer"
                 title="Delete profile"
               >
                 <Trash2 className="w-4 h-4" />
@@ -112,7 +112,7 @@ export default function ProfilesPage() {
       {adding && (
         <form
           onSubmit={handleAddProfile}
-          className="mt-8 w-full max-w-sm bg-[#1f1f1f] border border-white/15 rounded-xl p-5 space-y-4"
+          className="mt-8 w-full max-w-sm bg-[#0d1322] border border-white/15 rounded-2xl p-5 space-y-4"
         >
           <h2 className="text-lg font-bold text-white">New Profile</h2>
           <input
@@ -122,14 +122,14 @@ export default function ProfilesPage() {
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Profile Name"
-            className="w-full px-3.5 py-2.5 rounded bg-zinc-900 border border-zinc-700 text-white text-sm outline-none focus:border-[#E50914]"
+            className="w-full px-3.5 py-2.5 rounded-lg bg-[#070a12] border border-slate-700 text-white text-sm outline-none focus:border-cyan-400"
           />
-          <label className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer">
+          <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
             <input
               type="checkbox"
               checked={isKids}
               onChange={(e) => setIsKids(e.target.checked)}
-              className="accent-[#E50914]"
+              className="accent-cyan-400"
             />
             Kids Profile
           </label>
@@ -137,13 +137,13 @@ export default function ProfilesPage() {
             <button
               type="button"
               onClick={() => setAdding(false)}
-              className="px-4 py-2 rounded bg-zinc-700 text-sm text-white hover:bg-zinc-600 cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-slate-800 text-sm text-white hover:bg-slate-700 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded bg-[#E50914] text-sm font-semibold text-white hover:bg-[#f6121d] cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-gradient-to-r from-indigo-500 to-cyan-500 text-sm font-semibold text-white hover:from-indigo-400 hover:to-cyan-400 cursor-pointer"
             >
               Save Profile
             </button>
@@ -154,7 +154,7 @@ export default function ProfilesPage() {
       <div className="mt-12 flex flex-wrap items-center justify-center gap-4">
         <button
           onClick={() => setManaging((m) => !m)}
-          className="inline-flex items-center gap-2 px-6 py-2.5 border border-zinc-500 text-zinc-300 hover:border-white hover:text-white text-sm tracking-wider uppercase transition cursor-pointer"
+          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl border border-slate-600 text-slate-300 hover:border-white hover:text-white text-sm tracking-wider uppercase transition cursor-pointer"
         >
           {managing ? (
             <>
@@ -170,7 +170,7 @@ export default function ProfilesPage() {
         {user?.role === 'admin' && (
           <button
             onClick={() => navigate('/admin')}
-            className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#E50914]/20 border border-[#E50914]/60 text-[#ff5a62] hover:bg-[#E50914] hover:text-white text-sm tracking-wider uppercase font-semibold transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-indigo-500/20 border border-indigo-400/50 text-indigo-300 hover:bg-indigo-500 hover:text-white text-sm tracking-wider uppercase font-semibold transition cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4" /> Admin Dashboard
           </button>

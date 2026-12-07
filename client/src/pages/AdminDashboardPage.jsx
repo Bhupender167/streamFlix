@@ -131,9 +131,9 @@ export default function AdminDashboardPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#111111] pt-24 pb-16 px-4 md:px-10 max-w-[1550px] mx-auto">
+    <div className="min-h-screen bg-[#070a12] pt-24 pb-16 px-4 md:px-10 max-w-[1550px] mx-auto">
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 px-5 py-3 rounded-lg bg-[#E50914] text-white text-sm font-semibold shadow-2xl">
+        <div className="fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 text-white text-sm font-semibold shadow-2xl">
           {toast}
         </div>
       )}
@@ -141,25 +141,25 @@ export default function AdminDashboardPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
-          <div className="flex items-center gap-2 text-[#E50914] mb-1">
+          <div className="flex items-center gap-2 text-cyan-400 mb-1">
             <ShieldCheck className="w-5 h-5" />
             <span className="text-xs font-bold uppercase tracking-widest">
               StreamFlix Control Center
             </span>
           </div>
-          <h1 className="text-3xl font-bold text-white">Admin Dashboard</h1>
-          <p className="text-sm text-zinc-400 mt-1">
+          <h1 className="font-display text-3xl font-bold text-white">Admin Dashboard</h1>
+          <p className="text-sm text-slate-400 mt-1">
             Monitor streaming analytics, inspect watch logs, and block or manage users in real time.
           </p>
         </div>
 
-        <div className="w-full md:w-auto grid grid-cols-2 md:flex items-center gap-2 bg-[#1b1b1b] p-1 rounded-lg border border-white/10">
+        <div className="w-full md:w-auto grid grid-cols-2 md:flex items-center gap-2 bg-[#0d1322] p-1 rounded-xl border border-white/10">
           <button
             onClick={() => setTab('analytics')}
-            className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-semibold transition cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer ${
               tab === 'analytics'
-                ? 'bg-[#E50914] text-white'
-                : 'text-zinc-400 hover:text-white'
+                ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white'
+                : 'text-slate-400 hover:text-white'
             }`}
           >
             <BarChart3 className="w-4 h-4" />
@@ -167,10 +167,10 @@ export default function AdminDashboardPage() {
           </button>
           <button
             onClick={() => setTab('users')}
-            className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-semibold transition cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer ${
               tab === 'users'
-                ? 'bg-[#E50914] text-white'
-                : 'text-zinc-400 hover:text-white'
+                ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white'
+                : 'text-slate-400 hover:text-white'
             }`}
           >
             <Users className="w-4 h-4" />
@@ -181,53 +181,53 @@ export default function AdminDashboardPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <div className="bg-[#181818] border border-white/10 rounded-xl p-5">
-          <div className="flex items-center justify-between text-zinc-400 mb-2">
+        <div className="bg-[#0d1322] border border-white/10 rounded-2xl p-5">
+          <div className="flex items-center justify-between text-slate-400 mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider">Total Users</span>
-            <Users className="w-5 h-5 text-blue-400" />
+            <Users className="w-5 h-5 text-cyan-400" />
           </div>
           <p className="text-3xl font-bold text-white">{summary.totalUsers ?? '—'}</p>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-slate-400 mt-1">
             <span className="text-emerald-400 font-semibold">{summary.activeUsers ?? 0} active</span>
             {' • '}
-            <span className="text-zinc-300">+{summary.newUsersLast7Days ?? 0} this week</span>
+            <span className="text-slate-300">+{summary.newUsersLast7Days ?? 0} this week</span>
           </p>
         </div>
 
-        <div className="bg-[#181818] border border-white/10 rounded-xl p-5">
-          <div className="flex items-center justify-between text-zinc-400 mb-2">
+        <div className="bg-[#0d1322] border border-white/10 rounded-2xl p-5">
+          <div className="flex items-center justify-between text-slate-400 mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider">Blocked Accounts</span>
-            <ShieldAlert className="w-5 h-5 text-[#E50914]" />
+            <ShieldAlert className="w-5 h-5 text-rose-400" />
           </div>
           <p className="text-3xl font-bold text-white">{summary.blockedUsers ?? '—'}</p>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-slate-400 mt-1">
             Immediately restricted from login &amp; playback
           </p>
         </div>
 
-        <div className="bg-[#181818] border border-white/10 rounded-xl p-5">
-          <div className="flex items-center justify-between text-zinc-400 mb-2">
+        <div className="bg-[#0d1322] border border-white/10 rounded-2xl p-5">
+          <div className="flex items-center justify-between text-slate-400 mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider">Total Streams</span>
             <Activity className="w-5 h-5 text-emerald-400" />
           </div>
           <p className="text-3xl font-bold text-white">{summary.totalWatchEvents ?? '—'}</p>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-slate-400 mt-1">
             <span className="text-emerald-400 font-semibold">{summary.watchesLast7Days ?? 0}</span> in last 7 days
           </p>
         </div>
 
-        <div className="bg-[#181818] border border-white/10 rounded-xl p-5">
-          <div className="flex items-center justify-between text-zinc-400 mb-2">
+        <div className="bg-[#0d1322] border border-white/10 rounded-2xl p-5">
+          <div className="flex items-center justify-between text-slate-400 mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider">Catalog Mix</span>
             <TrendingUp className="w-5 h-5 text-amber-400" />
           </div>
           <p className="text-3xl font-bold text-white">{summary.uniqueTitlesWatched ?? '—'} titles</p>
-          <p className="text-xs text-zinc-400 mt-1 flex flex-wrap items-center gap-3">
+          <p className="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1">
-              <Film className="w-3.5 h-3.5 text-zinc-300" /> {summary.moviesWatchedCount ?? 0} movies
+              <Film className="w-3.5 h-3.5 text-slate-300" /> {summary.moviesWatchedCount ?? 0} movies
             </span>
             <span className="inline-flex items-center gap-1">
-              <Tv className="w-3.5 h-3.5 text-zinc-300" /> {summary.tvWatchedCount ?? 0} TV
+              <Tv className="w-3.5 h-3.5 text-slate-300" /> {summary.tvWatchedCount ?? 0} TV
             </span>
             <span>{summary.animeWatchedCount ?? 0} Anime</span>
           </p>
@@ -235,19 +235,19 @@ export default function AdminDashboardPage() {
       </div>
 
       {loading ? (
-        <div className="h-72 bg-[#181818] rounded-xl animate-pulse" />
+        <div className="h-72 bg-[#0d1322] rounded-2xl animate-pulse" />
       ) : tab === 'analytics' ? (
         <div className="space-y-6">
           {/* Charts Row */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* 14-day Watch Activity Bar Chart */}
-            <div className="lg:col-span-2 bg-[#181818] border border-white/10 rounded-xl p-6">
+            <div className="lg:col-span-2 bg-[#0d1322] border border-white/10 rounded-2xl p-6">
               <div className="flex items-center justify-between mb-6">
                 <div>
                   <h2 className="text-lg font-bold text-white">14-Day Streaming Activity</h2>
-                  <p className="text-xs text-zinc-400">Daily play events recorded across all users</p>
+                  <p className="text-xs text-slate-400">Daily play events recorded across all users</p>
                 </div>
-                <span className="text-xs font-semibold px-2.5 py-1 rounded bg-[#E50914]/15 text-[#ff5a62]">
+                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-cyan-500/15 text-cyan-300">
                   Live MongoDB Data
                 </span>
               </div>
@@ -265,10 +265,10 @@ export default function AdminDashboardPage() {
                       </span>
                       <div
                         style={{ height: `${heightPct}%` }}
-                        className="w-full max-w-[34px] rounded-t bg-gradient-to-t from-[#b20710] to-[#E50914] group-hover:from-[#E50914] group-hover:to-[#ff4d56] transition-all"
+                        className="w-full max-w-[34px] rounded-t bg-gradient-to-t from-indigo-600 to-cyan-400 group-hover:from-indigo-500 group-hover:to-cyan-300 transition-all"
                         title={`${day.label}: ${day.watches} watches, ${day.signups} signups`}
                       />
-                      <span className="text-[9px] sm:text-[10px] text-zinc-500 mt-2 truncate max-w-full">
+                      <span className="text-[9px] sm:text-[10px] text-slate-500 mt-2 truncate max-w-full">
                         {day.label.split(' ')[1]}
                       </span>
                     </div>
@@ -278,23 +278,23 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Top Genres Breakdown */}
-            <div className="bg-[#181818] border border-white/10 rounded-xl p-6">
+            <div className="bg-[#0d1322] border border-white/10 rounded-2xl p-6">
               <h2 className="text-lg font-bold text-white mb-1">Popular Genres</h2>
-              <p className="text-xs text-zinc-400 mb-5">Most streamed categories</p>
+              <p className="text-xs text-slate-400 mb-5">Most streamed categories</p>
 
               <div className="space-y-3.5">
                 {(analytics?.genreBreakdown || []).length === 0 ? (
-                  <p className="text-sm text-zinc-500">No genre data recorded yet.</p>
+                  <p className="text-sm text-slate-500">No genre data recorded yet.</p>
                 ) : (
                   analytics.genreBreakdown.map((g) => (
                     <div key={g.genre}>
                       <div className="flex justify-between text-xs mb-1">
-                        <span className="font-medium text-zinc-200">{g.genre}</span>
-                        <span className="text-zinc-400">{g.count} plays</span>
+                        <span className="font-medium text-slate-200">{g.genre}</span>
+                        <span className="text-slate-400">{g.count} plays</span>
                       </div>
-                      <div className="h-2 w-full bg-zinc-800 rounded-full overflow-hidden">
+                      <div className="h-2 w-full bg-slate-800 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-[#E50914] rounded-full"
+                          className="h-full bg-gradient-to-r from-indigo-500 to-cyan-400 rounded-full"
                           style={{ width: `${Math.round((g.count / maxGenreCount) * 100)}%` }}
                         />
                       </div>
@@ -308,25 +308,25 @@ export default function AdminDashboardPage() {
           {/* Bottom Row: Top Watched Titles + Recent Watch Events */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Top Titles */}
-            <div className="bg-[#181818] border border-white/10 rounded-xl p-6">
+            <div className="bg-[#0d1322] border border-white/10 rounded-2xl p-6">
               <h2 className="text-lg font-bold text-white mb-4">Top Watched Movies &amp; Series</h2>
               <div className="space-y-3">
                 {(analytics?.topTitles || []).map((item, idx) => (
                   <div
                     key={`${item.mediaType}-${item.tmdbId}`}
-                    className="flex items-center gap-3.5 p-2.5 rounded-lg bg-white/[0.02] border border-white/5"
+                    className="flex items-center gap-3.5 p-2.5 rounded-xl bg-white/[0.02] border border-white/5"
                   >
-                    <span className="w-6 text-center font-display text-2xl text-zinc-400">
+                    <span className="w-6 text-center font-display text-2xl text-slate-400">
                       {idx + 1}
                     </span>
                     <img
                       src={getPosterUrl(item.posterPath, 'w154')}
                       alt={item.title}
-                      className="w-11 h-16 rounded object-cover bg-zinc-800 shrink-0"
+                      className="w-11 h-16 rounded-lg object-cover bg-slate-800 shrink-0"
                     />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-bold text-white truncate">{item.title}</p>
-                      <p className="text-xs text-zinc-400">
+                      <p className="text-xs text-slate-400">
                         {item.mediaType === 'anime'
                           ? 'Anime'
                           : item.mediaType === 'tv'
@@ -337,7 +337,7 @@ export default function AdminDashboardPage() {
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-sm font-bold text-emerald-400">{item.watchCount}</p>
-                      <p className="text-[11px] text-zinc-500">streams</p>
+                      <p className="text-[11px] text-slate-500">streams</p>
                     </div>
                   </div>
                 ))}
@@ -345,13 +345,13 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Recent Watch Events */}
-            <div className="bg-[#181818] border border-white/10 rounded-xl p-6">
+            <div className="bg-[#0d1322] border border-white/10 rounded-2xl p-6">
               <h2 className="text-lg font-bold text-white mb-4">Recent Platform Watch Log</h2>
               <div className="space-y-2.5 max-h-[460px] overflow-y-auto pr-1">
                 {(analytics?.recentEvents || []).map((ev) => (
                   <div
                     key={ev._id}
-                    className="flex items-center justify-between gap-3 p-3 rounded-lg bg-white/[0.02] border border-white/5 text-xs"
+                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/5 text-xs"
                   >
                     <div className="min-w-0">
                       <p className="font-semibold text-white truncate">
@@ -361,7 +361,7 @@ export default function AdminDashboardPage() {
                             (Anime{ev.episode ? ` • Ep ${ev.episode}` : ''})
                           </span>
                         ) : ev.mediaType === 'tv' && ev.season ? (
-                          <span className="text-[#ff5a62]">
+                          <span className="text-cyan-400">
                             (S{ev.season}:E{ev.episode})
                           </span>
                         ) : null}
@@ -386,16 +386,16 @@ export default function AdminDashboardPage() {
         </div>
       ) : (
         /* USERS MANAGEMENT TAB */
-        <div className="bg-[#181818] border border-white/10 rounded-xl overflow-hidden">
+        <div className="bg-[#0d1322] border border-white/10 rounded-2xl overflow-hidden">
           <div className="p-5 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={userSearch}
                 onChange={(e) => setUserSearch(e.target.value)}
                 placeholder="Search users by name or email..."
-                className="w-full pl-10 pr-4 py-2 rounded-lg bg-zinc-900 border border-white/10 focus:border-[#E50914] text-sm text-white outline-none"
+                className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#070a12] border border-white/10 focus:border-cyan-400 text-sm text-white outline-none"
               />
             </div>
 
@@ -483,7 +483,7 @@ export default function AdminDashboardPage() {
                               setBlockModalUser(u);
                               setBlockReason('');
                             }}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-[#E50914] text-xs font-semibold text-white cursor-pointer"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 text-xs font-semibold text-white cursor-pointer"
                           >
                             <Ban className="w-3.5 h-3.5" /> Block
                           </button>
@@ -603,7 +603,7 @@ export default function AdminDashboardPage() {
                                     setBlockModalUser(u);
                                     setBlockReason('');
                                   }}
-                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-[#E50914] hover:bg-[#f6121d] text-xs font-semibold text-white transition cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition cursor-pointer"
                                 >
                                   <Ban className="w-3.5 h-3.5" />
                                   Block
@@ -641,25 +641,25 @@ export default function AdminDashboardPage() {
       {/* Block User Reason Modal */}
       {blockModalUser && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-[#1b1b1b] border border-white/15 rounded-xl p-6 space-y-4">
+          <div className="w-full max-w-md bg-[#0d1322] border border-white/15 rounded-2xl p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <Ban className="w-5 h-5 text-[#E50914]" />
+                <Ban className="w-5 h-5 text-rose-400" />
                 Block User Account
               </h3>
               <button
                 onClick={() => setBlockModalUser(null)}
-                className="text-zinc-400 hover:text-white cursor-pointer"
+                className="text-slate-400 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-sm text-zinc-300">
+            <p className="text-sm text-slate-300">
               Blocking <strong>{blockModalUser.name}</strong> ({blockModalUser.email}) will
               immediately revoke their session and prevent them from signing in.
             </p>
             <div>
-              <label className="block text-xs text-zinc-400 mb-1.5">
+              <label className="block text-xs text-slate-400 mb-1.5">
                 Reason for blocking (shown to user)
               </label>
               <input
@@ -667,19 +667,19 @@ export default function AdminDashboardPage() {
                 value={blockReason}
                 onChange={(e) => setBlockReason(e.target.value)}
                 placeholder="e.g. Policy violation or unauthorized sharing"
-                className="w-full px-3.5 py-2.5 rounded bg-zinc-900 border border-zinc-700 text-sm text-white outline-none focus:border-[#E50914]"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#070a12] border border-slate-700 text-sm text-white outline-none focus:border-cyan-400"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setBlockModalUser(null)}
-                className="px-4 py-2 rounded bg-zinc-800 text-sm text-zinc-200 cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-slate-800 text-sm text-slate-200 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={() => handleToggleBlock(blockModalUser, true, blockReason)}
-                className="px-4 py-2 rounded bg-[#E50914] hover:bg-[#f6121d] text-sm font-semibold text-white cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white cursor-pointer"
               >
                 Confirm Block
               </button>
@@ -691,7 +691,7 @@ export default function AdminDashboardPage() {
       {/* Inspect User Watch History Modal */}
       {inspectData && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-[#1b1b1b] border border-white/15 rounded-xl overflow-hidden max-h-[85vh] flex flex-col">
+          <div className="w-full max-w-2xl bg-[#0d1322] border border-white/15 rounded-2xl overflow-hidden max-h-[85vh] flex flex-col">
             <div className="p-5 border-b border-white/10 flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-bold text-white">

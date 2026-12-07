@@ -140,15 +140,15 @@ export default function BrowsePage({ type = 'movie' }) {
   }, [type, selectedGenre, selectedLang, sort, page]);
 
   return (
-    <div className="min-h-screen bg-[#141414] pt-24 pb-16 px-4 md:px-10 max-w-[1600px] mx-auto">
+    <div className="min-h-screen bg-[#070a12] pt-24 pb-16 px-4 md:px-10 max-w-[1600px] mx-auto">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
         <div>
-          <div className="flex items-center gap-2.5 text-[#E50914] mb-1">
+          <div className="flex items-center gap-2.5 text-cyan-400 mb-1">
             <Icon className="w-5 h-5" />
             <span className="text-xs font-bold uppercase tracking-widest">Catalog</span>
           </div>
-          <h1 className="text-3xl md:text-4xl font-bold text-white">{meta.title}</h1>
-          <p className="text-sm text-zinc-400 mt-1">{meta.subtitle}</p>
+          <h1 className="font-display text-3xl md:text-4xl font-bold text-white">{meta.title}</h1>
+          <p className="text-sm text-slate-400 mt-1">{meta.subtitle}</p>
         </div>
 
         {type !== 'new' && (
@@ -160,7 +160,7 @@ export default function BrowsePage({ type = 'movie' }) {
                   setSelectedLang(e.target.value);
                   setPage(1);
                 }}
-                className="bg-[#222222] border border-white/15 text-white text-sm px-3.5 py-2 rounded outline-none focus:border-[#E50914] cursor-pointer"
+                className="bg-[#0d1322] border border-white/15 text-white text-sm px-3.5 py-2 rounded-xl outline-none focus:border-cyan-400 cursor-pointer"
                 title="Filter by original language"
               >
                 <option value="all">All Languages</option>
@@ -173,7 +173,7 @@ export default function BrowsePage({ type = 'movie' }) {
                 <option value="fr">French</option>
               </select>
             )}
-            <label className="text-xs text-zinc-400 font-medium">Sort by:</label>
+            <label className="text-xs text-slate-400 font-medium">Sort by:</label>
             {type === 'anime' ? (
               <select
                 value={sort}
@@ -181,7 +181,7 @@ export default function BrowsePage({ type = 'movie' }) {
                   setSort(e.target.value);
                   setPage(1);
                 }}
-                className="bg-[#222222] border border-white/15 text-white text-sm px-3.5 py-2 rounded outline-none focus:border-[#E50914] cursor-pointer"
+                className="bg-[#0d1322] border border-white/15 text-white text-sm px-3.5 py-2 rounded-xl outline-none focus:border-cyan-400 cursor-pointer"
               >
                 <option value="POPULARITY_DESC">Most Popular</option>
                 <option value="TRENDING_DESC">Trending Now</option>
@@ -195,7 +195,7 @@ export default function BrowsePage({ type = 'movie' }) {
                   setSort(e.target.value);
                   setPage(1);
                 }}
-                className="bg-[#222222] border border-white/15 text-white text-sm px-3.5 py-2 rounded outline-none focus:border-[#E50914] cursor-pointer"
+                className="bg-[#0d1322] border border-white/15 text-white text-sm px-3.5 py-2 rounded-xl outline-none focus:border-cyan-400 cursor-pointer"
               >
                 <option value="popularity.desc">Most Popular</option>
                 <option value="vote_average.desc">Top Rated</option>
@@ -233,8 +233,8 @@ export default function BrowsePage({ type = 'movie' }) {
               }}
               className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
                 selectedGenre === String(g.id)
-                  ? 'bg-[#E50914] text-white'
-                  : 'bg-zinc-800/80 text-zinc-300 hover:bg-zinc-700'
+                  ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white shadow-sm'
+                  : 'bg-[#0d1322] border border-white/10 text-slate-300 hover:bg-[#131c31]'
               }`}
             >
               {g.name}

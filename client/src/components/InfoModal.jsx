@@ -195,12 +195,12 @@ export default function InfoModal() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-4xl min-h-screen sm:min-h-0 bg-[#181818] rounded-none sm:rounded-xl overflow-hidden shadow-2xl border-0 sm:border sm:border-white/10"
+        className="relative w-full max-w-4xl min-h-screen sm:min-h-0 bg-[#0d1322] rounded-none sm:rounded-2xl overflow-hidden shadow-2xl border-0 sm:border sm:border-white/10"
       >
         <button
           onClick={closeInfo}
           aria-label="Close Info Panel"
-          className="fixed sm:absolute top-3 right-3 sm:top-4 sm:right-4 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#181818]/90 hover:bg-white hover:text-black text-white flex items-center justify-center border border-white/20 transition cursor-pointer"
+          className="fixed sm:absolute top-3 right-3 sm:top-4 sm:right-4 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#070a12]/90 hover:bg-white hover:text-black text-white flex items-center justify-center border border-white/20 transition cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
@@ -230,12 +230,12 @@ export default function InfoModal() {
                     alt={details.title}
                     className="w-full h-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#181818] via-[#181818]/40 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0d1322] via-[#0d1322]/45 to-transparent" />
                   <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6">
                     <div className="flex items-center gap-2 mb-2">
                       <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white rounded-sm ${
-                          details.mediaType === 'anime' ? 'bg-purple-600' : 'bg-[#E50914]'
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white rounded-full ${
+                          details.mediaType === 'anime' ? 'bg-purple-600' : 'bg-gradient-to-r from-indigo-500 to-cyan-500'
                         }`}
                       >
                         {details.mediaType === 'tv' || details.mediaType === 'anime' ? (
@@ -256,16 +256,16 @@ export default function InfoModal() {
                       )}
                     </div>
 
-                    <h2 className="font-display text-3xl sm:text-5xl text-white drop-shadow-lg mb-3 sm:mb-4 line-clamp-2">
+                    <h2 className="font-display text-2xl sm:text-4xl font-bold text-white drop-shadow-lg mb-3 sm:mb-4 line-clamp-2">
                       {details.title}
                     </h2>
 
                     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                       <button
                         onClick={handlePlayMain}
-                        className="inline-flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-2.5 rounded bg-white hover:bg-zinc-200 text-black font-bold text-xs sm:text-sm transition cursor-pointer"
+                        className="inline-flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-white font-bold text-xs sm:text-sm transition shadow-lg shadow-indigo-500/25 cursor-pointer"
                       >
-                        <Play className="w-4 h-4 fill-black" />
+                        <Play className="w-4 h-4 fill-white" />
                         {historyMatch
                           ? details.mediaType === 'anime'
                             ? `Resume Ep ${historyMatch.episode}`
@@ -277,15 +277,15 @@ export default function InfoModal() {
 
                       <button
                         onClick={() => toggleMyList(details)}
-                        className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded bg-zinc-800/90 hover:bg-zinc-700 border border-white/25 text-white text-xs sm:text-sm font-medium transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-medium transition cursor-pointer"
                       >
                         {inList ? (
                           <>
-                            <Check className="w-4 h-4 text-emerald-400" /> In My List
+                            <Check className="w-4 h-4 text-emerald-400" /> Saved
                           </>
                         ) : (
                           <>
-                            <Plus className="w-4 h-4" /> My List
+                            <Plus className="w-4 h-4" /> Save
                           </>
                         )}
                       </button>
@@ -294,12 +294,12 @@ export default function InfoModal() {
                         onClick={() => toggleLike(details)}
                         className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full border flex items-center justify-center transition cursor-pointer ${
                           liked
-                            ? 'bg-[#E50914]/20 border-[#E50914] text-[#E50914]'
-                            : 'bg-zinc-900/80 border-white/30 text-white hover:border-white'
+                            ? 'bg-cyan-500/20 border-cyan-400 text-cyan-400'
+                            : 'bg-slate-900/80 border-white/30 text-white hover:border-white'
                         }`}
                         title={liked ? 'Remove Like' : 'I like this'}
                       >
-                        <ThumbsUp className={`w-4 h-4 ${liked ? 'fill-[#E50914]' : ''}`} />
+                        <ThumbsUp className={`w-4 h-4 ${liked ? 'fill-cyan-400' : ''}`} />
                       </button>
                     </div>
                   </div>
@@ -433,7 +433,7 @@ export default function InfoModal() {
                         <select
                           value={selectedSeason}
                           onChange={(e) => setSelectedSeason(Number(e.target.value))}
-                          className="appearance-none bg-[#242424] border border-white/20 text-white text-sm font-semibold px-4 py-2 pr-9 rounded cursor-pointer outline-none focus:border-[#E50914]"
+                          className="appearance-none bg-[#111827] border border-white/20 text-white text-sm font-semibold px-4 py-2 pr-9 rounded-xl cursor-pointer outline-none focus:border-cyan-400"
                         >
                           {details.seasons.map((s) => (
                             <option key={s.id} value={s.seasonNumber}>
@@ -509,7 +509,7 @@ export default function InfoModal() {
                     {activeTrailerKey && (
                       <button
                         onClick={() => setActiveTrailerKey(null)}
-                        className="text-xs text-[#ff5a62] hover:underline cursor-pointer"
+                        className="text-xs text-cyan-400 hover:underline cursor-pointer"
                       >
                         Close Trailer Player
                       </button>
@@ -520,9 +520,9 @@ export default function InfoModal() {
                       <button
                         key={vid.id}
                         onClick={() => setActiveTrailerKey(vid.key)}
-                        className={`text-left group relative rounded-lg overflow-hidden border transition cursor-pointer ${
+                        className={`text-left group relative rounded-xl overflow-hidden border transition cursor-pointer ${
                           activeTrailerKey === vid.key
-                            ? 'border-[#E50914]'
+                            ? 'border-cyan-400'
                             : 'border-white/10 hover:border-white/40'
                         }`}
                       >
@@ -557,7 +557,7 @@ export default function InfoModal() {
                       <div
                         key={`${sim.mediaType}-${sim.id}`}
                         onClick={() => openInfo(sim.mediaType, sim.id)}
-                        className="group bg-[#242424] rounded-md overflow-hidden border border-white/5 hover:border-white/30 transition cursor-pointer"
+                        className="group bg-[#111827] rounded-xl overflow-hidden border border-white/10 hover:border-cyan-400/50 transition cursor-pointer"
                       >
                         <div className="relative aspect-video bg-zinc-800">
                           <img

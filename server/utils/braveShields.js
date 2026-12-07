@@ -1,34 +1,66 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { FiltersEngine, Request } from '@ghostery/adblocker';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ENGINE_PATH = path.join(__dirname, '..', 'data', 'brave-engine.bin');
+const require = createRequire(import.meta.url);
 
-let braveEngine = null;
+const ENGINE_BIN_PATH = path.join(__dirname, '..', 'data', 'brave-engine.bin');
+const FILTERS_GZ_PATH = path.join(__dirname, '..', 'data', 'brave-filters.txt.gz');
+
+let nativeEngine = null;
+let fallbackEngine = null;
+let initialized = false;
 let loadError = null;
 let loadMs = 0;
 
-export const getBraveEngine = () => {
-  if (braveEngine || loadError) return braveEngine;
+const initBraveEngine = () => {
+  if (initialized) return;
+  initialized = true;
+  const t0 = performance.now();
+
+  // 1. Prefer native brave/adblock-rust (adblock-rs) addon whenever compiled
   try {
-    const t0 = performance.now();
-    const raw = fs.readFileSync(ENGINE_PATH);
-    braveEngine = FiltersEngine.deserialize(new Uint8Array(raw));
+    const adblockRs = require('adblock-rs');
+    if (adblockRs?.FilterSet && adblockRs?.Engine && fs.existsSync(FILTERS_GZ_PATH)) {
+      const filterText = zlib.gunzipSync(fs.readFileSync(FILTERS_GZ_PATH)).toString('utf8');
+      const filterSet = new adblockRs.FilterSet(false);
+      filterSet.addFilters(filterText);
+      nativeEngine = new adblockRs.Engine(filterSet);
+      loadMs = Number((performance.now() - t0).toFixed(1));
+      return;
+    }
+  } catch {
+    // Native addon unavailable when host lacks Rust/Cargo; use prebuilt engine snapshot
+  }
+
+  // 2. Zero-native-dependency fallback powered by the exact same Brave filter snapshot
+  try {
+    const raw = fs.readFileSync(ENGINE_BIN_PATH);
+    fallbackEngine = FiltersEngine.deserialize(new Uint8Array(raw));
     loadMs = Number((performance.now() - t0).toFixed(1));
   } catch (err) {
-    loadError = err?.message || 'Unable to deserialize brave-engine.bin';
+    loadError = err?.message || 'Unable to load Brave adblock engine';
     console.warn('[BraveShields] Engine not loaded:', loadError);
   }
-  return braveEngine;
+};
+
+export const getBraveEngine = () => {
+  initBraveEngine();
+  return nativeEngine || fallbackEngine;
 };
 
 export const getBraveEngineStatus = () => {
-  const engine = getBraveEngine();
+  initBraveEngine();
   return {
-    loaded: Boolean(engine),
-    engine: 'brave-adblock-lists + @ghostery/adblocker',
+    loaded: Boolean(nativeEngine || fallbackEngine),
+    nativeRust: Boolean(nativeEngine),
+    engine: nativeEngine
+      ? 'adblock-rs (brave/adblock-rust native)'
+      : 'brave-adblock-lists + @ghostery/adblocker',
     lists: ['brave-main-list', 'easylist', 'easyprivacy', 'coin-miners', 'brave-unbreak'],
     loadMs,
     error: loadError,
@@ -36,15 +68,33 @@ export const getBraveEngineStatus = () => {
 };
 
 export const checkRequestWithBrave = (url, sourceUrl, type = 'other') => {
-  const engine = getBraveEngine();
-  if (!engine || !url) return { match: false };
+  initBraveEngine();
+  if (!url) return { match: false };
+
+  const cleanUrl = String(url);
+  const cleanSource = String(sourceUrl || 'https://streamflix-six-orpin.vercel.app/');
+
+  if (nativeEngine) {
+    try {
+      const res = nativeEngine.check(cleanUrl, cleanSource, String(type || 'other'), true);
+      if (typeof res === 'boolean') return { match: res, filter: null };
+      return {
+        match: Boolean(res?.matched),
+        filter: res?.filter || null,
+      };
+    } catch {
+      return { match: false };
+    }
+  }
+
+  if (!fallbackEngine) return { match: false };
   try {
     const req = Request.fromRawDetails({
-      url: String(url),
-      sourceUrl: String(sourceUrl || 'https://streamflix-six-orpin.vercel.app/'),
+      url: cleanUrl,
+      sourceUrl: cleanSource,
       type,
     });
-    const res = engine.match(req);
+    const res = fallbackEngine.match(req);
     return {
       match: Boolean(res?.match),
       filter: res?.filter?.toString?.() || null,
@@ -56,8 +106,8 @@ export const checkRequestWithBrave = (url, sourceUrl, type = 'other') => {
 
 export const stripHtmlWithBraveEngine = (rawHtml, pageUrl) => {
   let html = String(rawHtml || '');
-  const engine = getBraveEngine();
-  if (!engine) return html;
+  initBraveEngine();
+  if (!nativeEngine && !fallbackEngine) return html;
 
   let parsedPage;
   try {
@@ -66,7 +116,7 @@ export const stripHtmlWithBraveEngine = (rawHtml, pageUrl) => {
     return html;
   }
 
-  // Strip external <script src="...">, <iframe src="...">, and ad/tracker <link href="..."> matched by Brave rules
+  // Strip ad/tracker/miner scripts, subframes, and third-party ad links matched by Brave rules
   html = html.replace(/<script\b[^>]*\bsrc=(["'])([^"']+)\1[^>]*>\s*<\/script>/gi, (tag, _q, src) => {
     try {
       const abs = new URL(src, parsedPage.origin).href;
@@ -97,16 +147,23 @@ export const stripHtmlWithBraveEngine = (rawHtml, pageUrl) => {
     return tag;
   });
 
-  // Inject Brave domain-specific cosmetic CSS rules + safe window.open popup guard
+  // Inject Brave domain cosmetic hiding rules + popup blocker
   let cosmeticCss = '';
   try {
-    const cosmetics = engine.getCosmeticsFilters({
-      url: parsedPage.href,
-      hostname: parsedPage.hostname,
-      domain: parsedPage.hostname.split('.').slice(-2).join('.'),
-    });
-    if (cosmetics?.styles) {
-      cosmeticCss = `<style id="sf-brave-cosmetics">${cosmetics.styles}</style>`;
+    if (nativeEngine) {
+      const res = nativeEngine.urlCosmeticResources(parsedPage.href);
+      if (res?.hide_selectors?.length) {
+        cosmeticCss = `<style id="sf-brave-cosmetics">${res.hide_selectors.join(',')}{display:none!important;}</style>`;
+      }
+    } else if (fallbackEngine) {
+      const cosmetics = fallbackEngine.getCosmeticsFilters({
+        url: parsedPage.href,
+        hostname: parsedPage.hostname,
+        domain: parsedPage.hostname.split('.').slice(-2).join('.'),
+      });
+      if (cosmetics?.styles) {
+        cosmeticCss = `<style id="sf-brave-cosmetics">${cosmetics.styles}</style>`;
+      }
     }
   } catch {
     // ignore cosmetic lookup errors

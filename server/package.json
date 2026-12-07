@@ -1,7 +1,7 @@
 {
   "name": "streamflix-server",
   "version": "1.0.0",
-  "description": "StreamFlix Netflix-clone backend API",
+  "description": "StreamFlix personal media discovery backend API",
   "main": "index.js",
   "type": "module",
   "scripts": {
@@ -21,5 +21,8 @@
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.9.3"
+  },
+  "optionalDependencies": {
+    "adblock-rs": "^0.13.6"
   }
 }

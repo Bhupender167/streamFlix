@@ -17,10 +17,11 @@ export default function CarouselRow({ title, items = [], variant = 'default', is
   return (
     <section className="relative group/row mb-8 md:mb-10 px-4 md:px-10">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-lg md:text-xl font-bold text-white tracking-tight flex items-center gap-2">
+        <h2 className="font-display text-lg md:text-xl font-bold text-white tracking-tight flex items-center gap-2.5">
+          <span className="w-1 h-5 rounded-full bg-gradient-to-b from-indigo-400 to-cyan-400" />
           {title}
-          <span className="text-xs font-medium text-zinc-400 opacity-0 group-hover/row:opacity-100 transition-opacity">
-            Explore all &rsaquo;
+          <span className="text-xs font-medium text-cyan-400 opacity-0 group-hover/row:opacity-100 transition-opacity">
+            Explore &rsaquo;
           </span>
         </h2>
       </div>
@@ -29,9 +30,9 @@ export default function CarouselRow({ title, items = [], variant = 'default', is
         <button
           onClick={() => scroll('left')}
           aria-label="Scroll left"
-          className="hidden md:flex absolute left-0 top-0 bottom-0 z-30 w-11 items-center justify-center bg-black/60 hover:bg-black/85 text-white opacity-0 group-hover/row:opacity-100 transition-opacity rounded-r cursor-pointer"
+          className="hidden md:flex absolute left-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 items-center justify-center bg-[#090d16]/90 hover:bg-indigo-600/90 border border-white/15 text-white opacity-0 group-hover/row:opacity-100 transition-all rounded-full shadow-lg cursor-pointer backdrop-blur-md"
         >
-          <ChevronLeft className="w-7 h-7" />
+          <ChevronLeft className="w-6 h-6" />
         </button>
 
         <div
@@ -51,9 +52,9 @@ export default function CarouselRow({ title, items = [], variant = 'default', is
         <button
           onClick={() => scroll('right')}
           aria-label="Scroll right"
-          className="hidden md:flex absolute right-0 top-0 bottom-0 z-30 w-11 items-center justify-center bg-black/60 hover:bg-black/85 text-white opacity-0 group-hover/row:opacity-100 transition-opacity rounded-l cursor-pointer"
+          className="hidden md:flex absolute right-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 items-center justify-center bg-[#090d16]/90 hover:bg-indigo-600/90 border border-white/15 text-white opacity-0 group-hover/row:opacity-100 transition-all rounded-full shadow-lg cursor-pointer backdrop-blur-md"
         >
-          <ChevronRight className="w-7 h-7" />
+          <ChevronRight className="w-6 h-6" />
         </button>
       </div>
     </section>
