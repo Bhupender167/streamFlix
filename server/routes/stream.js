@@ -260,6 +260,7 @@ router.get('/servers', async (req, res) => {
     );
 
     res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Referrer-Policy', 'origin');
     res.json({ servers });
   } catch (error) {
     console.error('[Stream] Failed to resolve servers:', error.message);
@@ -278,6 +279,7 @@ router.get('/embed/:token', async (req, res) => {
   }
 
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'origin');
 
   try {
     const parsed = new URL(targetUrl);
@@ -314,6 +316,7 @@ router.get('/embed/:token', async (req, res) => {
 // GET /api/stream/shields/status
 router.get('/shields/status', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'origin');
   res.json(getBraveEngineStatus());
 });
 
@@ -326,6 +329,7 @@ router.get('/shields/check', (req, res) => {
   const sourceUrl = String(req.query.sourceUrl || '').trim();
   const type = String(req.query.type || 'other').trim();
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'origin');
   res.json(checkRequestWithBrave(target, sourceUrl, type));
 });
 

@@ -5,7 +5,6 @@ export const DEFAULT_SHIELD_CONFIG = {
   enabled: true,
   blockAdsTrackers: true,
   blockPopups: true,
-  strictSandbox: false,
   cosmeticFiltering: true,
   customBlockedDomains: [],
 };
@@ -410,12 +409,7 @@ export const updateShieldConfig = (nextConfig) => {
   applyCosmeticStyles();
 };
 
-export const getIframeSandboxAttr = (config = activeConfig) => {
-  if (!config?.enabled || !config?.strictSandbox) return undefined;
-  // Optional strict mode: omits allow-popups so aggressive embeds cannot open popup tabs,
-  // though some video hosts reject sandboxed iframes.
-  return 'allow-scripts allow-same-origin allow-forms allow-presentation';
-};
+export const getIframeSandboxAttr = () => undefined;
 
 export const installAdBlockEngine = (initialConfig = DEFAULT_SHIELD_CONFIG) => {
   updateShieldConfig(initialConfig);

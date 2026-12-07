@@ -22,7 +22,6 @@ import {
 import api, { resolveMediaUrl, getBackdropUrl } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { useInfoModal } from '../context/InfoModalContext';
-import { useShields } from '../context/ShieldContext';
 
 const ANIME_AUDIO_MODES = [
   { code: 'all', label: 'All' },
@@ -35,7 +34,6 @@ export default function WatchPage() {
   const navigate = useNavigate();
   const { recordWatch, isInMyList, toggleMyList } = useAuth();
   const { openInfo } = useInfoModal();
-  const { sandboxAttr } = useShields();
 
   const safeType =
     mediaType === 'tv' ? 'tv' : mediaType === 'anime' ? 'anime' : 'movie';
@@ -472,12 +470,11 @@ export default function WatchPage() {
             />
           ) : activeEmbedSrc ? (
             <iframe
-              key={`${activeEmbedSrc}-${sandboxAttr || 'nosandbox'}`}
+              key={activeEmbedSrc}
               src={activeEmbedSrc}
               title={details?.title || 'StreamFlix Player'}
               className="w-full h-full border-0"
               onLoad={() => setTimeout(() => setPlayerLoading(false), 350)}
-              sandbox={sandboxAttr}
               allowFullScreen
               allow="autoplay *; fullscreen *; encrypted-media *; picture-in-picture *; accelerometer *; gyroscope *"
               referrerPolicy="origin"
