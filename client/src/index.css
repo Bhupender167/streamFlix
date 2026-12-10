@@ -60,3 +60,16 @@
 .animate-cinema-shimmer {
   animation: cinemaShimmer 1.6s ease-in-out infinite;
 }
+
+@keyframes networkSlide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+.animate-network-slide {
+  animation: networkSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}

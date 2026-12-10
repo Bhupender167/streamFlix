@@ -5,6 +5,7 @@ import { InfoModalProvider } from './context/InfoModalContext';
 import { ShieldProvider } from './context/ShieldContext';
 import Navbar from './components/Navbar';
 import InfoModal from './components/InfoModal';
+import GlobalNetworkLoader from './components/GlobalNetworkLoader';
 
 const AuthPage = lazy(() => import('./pages/AuthPage'));
 const ProfilesPage = lazy(() => import('./pages/ProfilesPage'));
@@ -58,6 +59,7 @@ export default function App() {
       <AuthProvider>
         <ShieldProvider>
           <InfoModalProvider>
+            <GlobalNetworkLoader />
             <Suspense fallback={<PageLoader />}>
               <Routes>
                 <Route path="/login" element={<PublicAuthRoute />} />
