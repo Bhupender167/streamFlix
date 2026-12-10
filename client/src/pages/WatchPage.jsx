@@ -33,7 +33,11 @@ export default function WatchPage() {
   const { mediaType, id, season = '1', episode = '1' } = useParams();
   const navigate = useNavigate();
   const { recordWatch, isInMyList, toggleMyList } = useAuth();
-  const { openInfo } = useInfoModal();
+  const { openInfo, finishPlayTransition } = useInfoModal();
+
+  useEffect(() => {
+    finishPlayTransition();
+  }, [finishPlayTransition, mediaType, id, season, episode]);
 
   const safeType =
     mediaType === 'tv' ? 'tv' : mediaType === 'anime' ? 'anime' : 'movie';

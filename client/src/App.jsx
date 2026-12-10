@@ -6,6 +6,7 @@ import { ShieldProvider } from './context/ShieldContext';
 import Navbar from './components/Navbar';
 import InfoModal from './components/InfoModal';
 import GlobalNetworkLoader from './components/GlobalNetworkLoader';
+import PlayNavigationLoader from './components/PlayNavigationLoader';
 
 const AuthPage = lazy(() => import('./pages/AuthPage'));
 const ProfilesPage = lazy(() => import('./pages/ProfilesPage'));
@@ -60,6 +61,7 @@ export default function App() {
         <ShieldProvider>
           <InfoModalProvider>
             <GlobalNetworkLoader />
+            <PlayNavigationLoader />
             <Suspense fallback={<PageLoader />}>
               <Routes>
                 <Route path="/login" element={<PublicAuthRoute />} />

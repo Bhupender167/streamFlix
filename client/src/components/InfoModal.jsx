@@ -23,7 +23,7 @@ import { useAuth } from '../context/AuthContext';
 import { useInfoModal } from '../context/InfoModalContext';
 
 export default function InfoModal() {
-  const { modalTarget, closeInfo, openInfo } = useInfoModal();
+  const { modalTarget, closeInfo, openInfo, playTransition, startPlayTransition } = useInfoModal();
   const { isInMyList, toggleMyList, isLiked, toggleLike, watchHistory } = useAuth();
   const navigate = useNavigate();
 
@@ -161,28 +161,38 @@ export default function InfoModal() {
   const inList = details ? isInMyList(details.id, details.mediaType) : false;
   const liked = details ? isLiked(details.id, details.mediaType) : false;
 
+  const navigateToWatch = (targetPath, subtitle = '') => {
+    if (!details || playTransition) return;
+    startPlayTransition({
+      targetPath,
+      title: details.title,
+      subtitle,
+      backdropPath: details.backdropPath || details.posterPath,
+    });
+    closeInfo();
+    navigate(targetPath);
+  };
+
   const handlePlayMain = () => {
     if (!details) return;
-    closeInfo();
     if (details.mediaType === 'anime') {
       const ep = historyMatch?.episode || 1;
-      navigate(`/watch/anime/${details.id}/${ep}`);
+      navigateToWatch(`/watch/anime/${details.id}/${ep}`, `Episode ${ep}`);
     } else if (details.mediaType === 'tv') {
       const s = historyMatch?.season || selectedSeason || 1;
       const e = historyMatch?.episode || 1;
-      navigate(`/watch/tv/${details.id}/${s}/${e}`);
+      navigateToWatch(`/watch/tv/${details.id}/${s}/${e}`, `Season ${s} • Episode ${e}`);
     } else {
-      navigate(`/watch/movie/${details.id}`);
+      navigateToWatch(`/watch/movie/${details.id}`);
     }
   };
 
   const handlePlayEpisode = (seasonNum, epNum) => {
     if (!details) return;
-    closeInfo();
     if (details.mediaType === 'anime') {
-      navigate(`/watch/anime/${details.id}/${epNum}`);
+      navigateToWatch(`/watch/anime/${details.id}/${epNum}`, `Episode ${epNum}`);
     } else {
-      navigate(`/watch/tv/${details.id}/${seasonNum}/${epNum}`);
+      navigateToWatch(`/watch/tv/${details.id}/${seasonNum}/${epNum}`, `Season ${seasonNum} • Episode ${epNum}`);
     }
   };
 
@@ -263,10 +273,17 @@ export default function InfoModal() {
                     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                       <button
                         onClick={handlePlayMain}
-                        className="inline-flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-white font-bold text-xs sm:text-sm transition shadow-lg shadow-indigo-500/25 cursor-pointer"
+                        disabled={Boolean(playTransition)}
+                        className="inline-flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 disabled:opacity-75 text-white font-bold text-xs sm:text-sm transition shadow-lg shadow-indigo-500/25 cursor-pointer"
                       >
-                        <Play className="w-4 h-4 fill-white" />
-                        {historyMatch
+                        {playTransition ? (
+                          <span className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+                        ) : (
+                          <Play className="w-4 h-4 fill-white" />
+                        )}
+                        {playTransition
+                          ? 'Opening Player...'
+                          : historyMatch
                           ? details.mediaType === 'anime'
                             ? `Resume Ep ${historyMatch.episode}`
                             : details.mediaType === 'tv'
