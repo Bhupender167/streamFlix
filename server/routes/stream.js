@@ -230,11 +230,17 @@ router.get('/servers', async (req, res) => {
         }
       );
     } else {
-      // Anime: default to animeembed, followed by vidrift anilist embed and optional backup mirrors
+      // Anime: default to aniembed.se, followed by vidrift anilist embed and optional backup mirrors
+      const aniembedLang =
+        lang === 'dub' || lang === 'en'
+          ? '?lang=dub'
+          : lang === 'sub' || lang === 'ja'
+          ? '?lang=sub'
+          : '';
       candidates.push(
         {
-          url: `https://animeembed.com/embed/ani/${cleanId}/${episode}`,
-          audio: lang === 'dub' || lang === 'en' ? 'Dub' : 'Auto',
+          url: `https://aniembed.se/e/${cleanId}/${episode}${aniembedLang}`,
+          audio: lang === 'dub' || lang === 'en' ? 'Dub' : lang === 'sub' || lang === 'ja' ? 'Sub' : 'Auto',
         },
         {
           url: `https://embed.vidrift.net/embed/anilist/${cleanId}/${episode}`,
