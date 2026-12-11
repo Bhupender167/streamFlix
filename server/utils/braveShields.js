@@ -67,11 +67,31 @@ export const getBraveEngineStatus = () => {
   };
 };
 
+const EXTRA_AD_HOSTS = [
+  'cohunefocused.cfd',
+  'remrevote.com',
+  'createlouisville.org',
+  'tagivi.com',
+  'histats.com',
+];
+
+const matchesExtraAdHost = (rawUrl) => {
+  try {
+    const host = new URL(String(rawUrl || '')).hostname.toLowerCase();
+    return EXTRA_AD_HOSTS.some((d) => host === d || host.endsWith(`.${d}`));
+  } catch {
+    return false;
+  }
+};
+
 export const checkRequestWithBrave = (url, sourceUrl, type = 'other') => {
   initBraveEngine();
   if (!url) return { match: false };
 
   const cleanUrl = String(url);
+  if (matchesExtraAdHost(cleanUrl)) {
+    return { match: true, filter: 'streamflix-extra-popup-rules' };
+  }
   const cleanSource = String(sourceUrl || 'https://streamflix-six-orpin.vercel.app/');
 
   if (nativeEngine) {
@@ -126,6 +146,12 @@ export const stripHtmlWithBraveEngine = (rawHtml, pageUrl) => {
     }
     return tag;
   });
+
+  // Strip known inline/deferred ad tags (data-cfasync ad wrappers and Histats tracker)
+  html = html.replace(/<script\b[^>]*data-cfasync=(["'])false\1[^>]*>[\s\S]*?<\/script>/gi, '');
+  html = html.replace(/<!--\s*Histats\.com[\s\S]*?Histats\.com\s*END\s*-->/gi, '');
+  html = html.replace(/<!--\s*Histats\.com[\s\S]*?<\/script>/gi, '');
+  html = html.replace(/<noscript>[\s\S]*?histats\.com[\s\S]*?<\/noscript>/gi, '');
 
   html = html.replace(/<iframe\b[^>]*\bsrc=(["'])([^"']+)\1[^>]*>\s*<\/iframe>/gi, (tag, _q, src) => {
     try {

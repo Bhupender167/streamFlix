@@ -23,6 +23,8 @@ import api, { resolveMediaUrl, getBackdropUrl } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { useInfoModal } from '../context/InfoModalContext';
 
+const EMBED_BRIDGE_PREFIX = ['vid', 'rift', ':'].join(''); // Upstream postMessage event prefix
+
 const ANIME_AUDIO_MODES = [
   { code: 'all', label: 'All' },
   { code: 'sub', label: 'Sub (Japanese)' },
@@ -62,35 +64,75 @@ export default function WatchPage() {
   const [showForceReveal, setShowForceReveal] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const playerWrapRef = useRef(null);
+  const iframeRef = useRef(null);
+  const episodesRef = useRef([]);
+  episodesRef.current = episodes;
+
+  const postToEmbed = useCallback((payload) => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage(payload, '*');
+    } catch {
+      // Ignore cross-origin postMessage errors before iframe readiness
+    }
+  }, []);
 
   useEffect(() => {
     const syncFs = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement || document.webkitFullscreenElement));
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      const fsActive = Boolean(fsEl);
+      setIsFullscreen(fsActive);
+      postToEmbed({ type: `${EMBED_BRIDGE_PREFIX}fullscreen-state`, on: fsActive });
+      if (!fsActive) {
+        try {
+          window.screen?.orientation?.unlock?.();
+        } catch {
+          // Ignore unsupported orientation unlock
+        }
+      }
     };
     document.addEventListener('fullscreenchange', syncFs);
     document.addEventListener('webkitfullscreenchange', syncFs);
     return () => {
       document.removeEventListener('fullscreenchange', syncFs);
       document.removeEventListener('webkitfullscreenchange', syncFs);
+      try {
+        window.screen?.orientation?.unlock?.();
+      } catch {
+        // Ignore on unmount
+      }
     };
-  }, []);
+  }, [postToEmbed]);
 
-  const toggleFullscreen = async () => {
+  const toggleFullscreen = useCallback(async (forceState) => {
     const el = playerWrapRef.current;
     if (!el) return;
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    const shouldEnter = typeof forceState === 'boolean' ? forceState : !fsEl;
     try {
-      if (document.fullscreenElement || document.webkitFullscreenElement) {
+      if (!shouldEnter && fsEl) {
         if (document.exitFullscreen) await document.exitFullscreen();
         else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-      } else if (el.requestFullscreen) {
-        await el.requestFullscreen();
-      } else if (el.webkitRequestFullscreen) {
-        el.webkitRequestFullscreen();
+        try {
+          window.screen?.orientation?.unlock?.();
+        } catch {
+          // Ignore
+        }
+      } else if (shouldEnter && fsEl !== el) {
+        if (fsEl && document.exitFullscreen) await document.exitFullscreen();
+        if (el.requestFullscreen) await el.requestFullscreen();
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+        try {
+          if (window.innerWidth < 1024 && window.screen?.orientation?.lock) {
+            await window.screen.orientation.lock('landscape');
+          }
+        } catch {
+          // Ignore orientation lock denial on desktop/iOS
+        }
       }
     } catch {
       // Ignore fullscreen rejection by browser policy
     }
-  };
+  }, []);
 
   const activeServer = servers[selectedServerIdx] || servers[0] || null;
   const activeEmbedSrc = activeServer?.embedPath
@@ -138,13 +180,14 @@ export default function WatchPage() {
     };
   }, [activeEmbedSrc, playerMode]);
 
-  // Load details and record watch history to MongoDB
+  // Load title details only when show/movie ID changes (never reload page on episode switch)
   useEffect(() => {
     let cancelled = false;
-    setSelectedSeason(currentSeason);
+    setDetails(null);
+    setEpisodes([]);
+    setLoading(true);
 
-    const initWatch = async () => {
-      setLoading(true);
+    const loadDetails = async () => {
       try {
         const { data } =
           safeType === 'anime'
@@ -152,59 +195,27 @@ export default function WatchPage() {
             : await api.get(`/tmdb/details/${safeType}/${id}`);
         if (cancelled) return;
         setDetails(data);
-
-        let epTitle = '';
         if (safeType === 'anime') {
-          const eps = data.episodes || [];
-          setEpisodes(eps);
-          const found = eps.find((e) => e.episodeNumber === currentEpisode);
-          epTitle = found?.name || `Episode ${currentEpisode}`;
-        } else if (safeType === 'tv') {
-          try {
-            const seasonRes = await api.get(`/tmdb/tv/${id}/season/${currentSeason}`);
-            if (!cancelled) {
-              const eps = seasonRes.data.episodes || [];
-              setEpisodes(eps);
-              const found = eps.find((e) => e.episodeNumber === currentEpisode);
-              epTitle = found?.name || '';
-            }
-          } catch {
-            // ignore
-          }
+          setEpisodes(data.episodes || []);
         }
-
-        await recordWatch({
-          tmdbId: Number(id),
-          mediaType: safeType,
-          title: data.title,
-          posterPath: data.posterPath,
-          backdropPath: data.backdropPath,
-          voteAverage: data.voteAverage,
-          releaseDate: data.releaseDate,
-          genres: (data.genres || [])
-            .map((g) => (typeof g === 'string' ? g : g?.name))
-            .filter(Boolean),
-          season: currentSeason,
-          episode: currentEpisode,
-          episodeTitle: epTitle,
-          progressPercent: safeType === 'tv' || safeType === 'anime' ? 35 : 25,
-          durationWatchedSeconds: 120,
-          logEvent: true,
-        });
       } catch (err) {
-        console.error('Watch init failed:', err);
+        console.error('Watch details load failed:', err);
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
 
-    initWatch();
+    loadDetails();
     return () => {
       cancelled = true;
     };
-  }, [safeType, id, currentSeason, currentEpisode]);
+  }, [safeType, id]);
 
-  // Load TV episodes when user switches season dropdown inside player
+  useEffect(() => {
+    setSelectedSeason(currentSeason);
+  }, [currentSeason]);
+
+  // Load TV episodes only when show ID or selected season changes
   useEffect(() => {
     if (safeType !== 'tv') return;
     let cancelled = false;
@@ -219,15 +230,93 @@ export default function WatchPage() {
     };
   }, [safeType, id, selectedSeason]);
 
+  // Quietly record watch history whenever episode changes without resetting UI/details
+  useEffect(() => {
+    if (!details || String(details.id) !== String(id)) return;
+    const found = episodesRef.current.find((e) => e.episodeNumber === currentEpisode);
+    const epTitle =
+      safeType === 'anime'
+        ? found?.name || `Episode ${currentEpisode}`
+        : safeType === 'tv'
+        ? found?.name || ''
+        : '';
+
+    recordWatch({
+      tmdbId: Number(id),
+      mediaType: safeType,
+      title: details.title,
+      posterPath: details.posterPath,
+      backdropPath: details.backdropPath,
+      voteAverage: details.voteAverage,
+      releaseDate: details.releaseDate,
+      genres: (details.genres || [])
+        .map((g) => (typeof g === 'string' ? g : g?.name))
+        .filter(Boolean),
+      season: currentSeason,
+      episode: currentEpisode,
+      episodeTitle: epTitle,
+      progressPercent: safeType === 'tv' || safeType === 'anime' ? 35 : 25,
+      durationWatchedSeconds: 120,
+      logEvent: true,
+    }).catch(() => {});
+  }, [details?.id, safeType, id, currentSeason, currentEpisode]);
+
   const inList = details ? isInMyList(details.id, safeType) : false;
 
-  const goEpisode = (s, e) => {
-    if (safeType === 'anime') {
-      navigate(`/watch/anime/${id}/${e}`);
-    } else {
-      navigate(`/watch/tv/${id}/${s}/${e}`);
-    }
-  };
+  const goEpisode = useCallback(
+    async (s, e) => {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsEl && fsEl !== playerWrapRef.current) {
+        try {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } catch {
+          // Ignore exitFullscreen error
+        }
+        try {
+          window.screen?.orientation?.unlock?.();
+        } catch {
+          // Ignore orientation unlock error
+        }
+      }
+      if (safeType === 'anime') {
+        navigate(`/watch/anime/${id}/${e}`);
+      } else {
+        navigate(`/watch/tv/${id}/${s}/${e}`);
+      }
+    },
+    [safeType, id, navigate]
+  );
+
+  // Sync fullscreen & next-episode messages with compatible embeds (?fs=parent)
+  useEffect(() => {
+    const onMessage = (ev) => {
+      if (!iframeRef.current || ev.source !== iframeRef.current.contentWindow) return;
+      const d = ev.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.type === `${EMBED_BRIDGE_PREFIX}fullscreen`) {
+        toggleFullscreen(Boolean(d.on));
+      } else if (d.type === `${EMBED_BRIDGE_PREFIX}nextup-play`) {
+        if (safeType === 'tv') {
+          const nextInSeason = episodesRef.current.find(
+            (ep) => ep.episodeNumber === currentEpisode + 1
+          );
+          if (nextInSeason) {
+            goEpisode(currentSeason, nextInSeason.episodeNumber);
+          } else {
+            const hasNextSeason = details?.seasons?.some(
+              (s) => s.seasonNumber === currentSeason + 1
+            );
+            if (hasNextSeason) goEpisode(currentSeason + 1, 1);
+          }
+        } else if (safeType === 'anime') {
+          goEpisode(1, currentEpisode + 1);
+        }
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [toggleFullscreen, safeType, currentSeason, currentEpisode, details?.seasons, goEpisode]);
 
   const applySubtitle = (e) => {
     e.preventDefault();
@@ -474,11 +563,37 @@ export default function WatchPage() {
             />
           ) : activeEmbedSrc ? (
             <iframe
-              key={activeEmbedSrc}
+              key="streamflix-embed-player"
+              ref={iframeRef}
               src={activeEmbedSrc}
               title={details?.title || 'StreamFlix Player'}
               className="w-full h-full border-0"
-              onLoad={() => setTimeout(() => setPlayerLoading(false), 350)}
+              onLoad={() => {
+                setTimeout(() => setPlayerLoading(false), 350);
+                const fsActive = Boolean(
+                  document.fullscreenElement || document.webkitFullscreenElement
+                );
+                postToEmbed({ type: `${EMBED_BRIDGE_PREFIX}fullscreen-state`, on: fsActive });
+                if (safeType === 'tv') {
+                  const nextEp = episodesRef.current.find(
+                    (ep) => ep.episodeNumber === currentEpisode + 1
+                  );
+                  const nextSeasonExists = details?.seasons?.some(
+                    (s) => s.seasonNumber === currentSeason + 1
+                  );
+                  const next = nextEp
+                    ? {
+                        season: currentSeason,
+                        episode: nextEp.episodeNumber,
+                        name: nextEp.name || null,
+                        still: nextEp.stillPath ? getBackdropUrl(nextEp.stillPath, 'w780') : null,
+                      }
+                    : nextSeasonExists
+                    ? { season: currentSeason + 1, episode: 1, name: null, still: null }
+                    : null;
+                  postToEmbed({ type: `${EMBED_BRIDGE_PREFIX}nextup-info`, next });
+                }
+              }}
               allowFullScreen
               allow="autoplay *; fullscreen *; encrypted-media *; picture-in-picture *; accelerometer *; gyroscope *"
               referrerPolicy="origin"

@@ -16,6 +16,21 @@ const TOKEN_KEY = crypto
   .digest();
 
 const OLLY_ORIGIN = 'https://ollyembed.pages.dev';
+const VIDSRC_ORIGIN = 'https://vidsrc.mov';
+
+const rewriteVidsrcEmbedHtml = (rawHtml) => {
+  let html = String(rawHtml || '');
+  html = html.replace(/<script\b[^>]*data-cfasync=(["'])false\1[^>]*>[\s\S]*?<\/script>/gi, '');
+  html = html.replace(/<!--\s*Histats\.com[\s\S]*?Histats\.com\s*END\s*-->/gi, '');
+  html = html.replace(/<!--\s*Histats\.com[\s\S]*?<\/script>/gi, '');
+  html = html.replace(/<script\b[^>]*>_Hasync[\s\S]*?<\/script>/gi, '');
+  html = html.replace(/<noscript>[\s\S]*?histats\.com[\s\S]*?<\/noscript>/gi, '');
+  html = html.replace(
+    /<iframe([^>]*)allowfullscreen([^>]*)>/gi,
+    '<iframe$1allowfullscreen allow="autoplay *; fullscreen *; encrypted-media *; picture-in-picture *"$2>'
+  );
+  return html;
+};
 
 const rewriteBackupEmbedHtml = (rawHtml, routePath) => {
   let html = String(rawHtml || '');
@@ -214,7 +229,7 @@ router.get('/servers', async (req, res) => {
           supportsSubtitles: true,
         },
         {
-          url: `https://embed.vidrift.net/embed/${mediaPath}`,
+          url: `https://embed.vidrift.net/embed/${mediaPath}?fs=parent&autonext=0`,
           audio: 'HD',
           supportsSubtitles: false,
         },
@@ -243,7 +258,7 @@ router.get('/servers', async (req, res) => {
           audio: lang === 'dub' || lang === 'en' ? 'Dub' : lang === 'sub' || lang === 'ja' ? 'Sub' : 'Auto',
         },
         {
-          url: `https://embed.vidrift.net/embed/anilist/${cleanId}/${episode}`,
+          url: `https://embed.vidrift.net/embed/anilist/${cleanId}/${episode}?fs=parent&autonext=0`,
           audio: 'HD',
         }
       );
@@ -324,7 +339,7 @@ router.get('/embed/:token', async (req, res) => {
 
   try {
     const parsed = new URL(targetUrl);
-    if (parsed.origin === OLLY_ORIGIN) {
+    if (parsed.origin === OLLY_ORIGIN || parsed.origin === VIDSRC_ORIGIN) {
       const resp = await axios.get(targetUrl, {
         timeout: 8000,
         headers: {
@@ -340,7 +355,10 @@ router.get('/embed/:token', async (req, res) => {
         typeof resp.data === 'string' &&
         resp.data.toLowerCase().includes('<html')
       ) {
-        const rewritten = rewriteBackupEmbedHtml(resp.data, `${parsed.pathname}${parsed.search}`);
+        const rewritten =
+          parsed.origin === OLLY_ORIGIN
+            ? rewriteBackupEmbedHtml(resp.data, `${parsed.pathname}${parsed.search}`)
+            : rewriteVidsrcEmbedHtml(resp.data);
         const cleanHtml = stripHtmlWithBraveEngine(rewritten, targetUrl);
         res.removeHeader('X-Frame-Options');
         res.setHeader('Content-Type', 'text/html; charset=utf-8');

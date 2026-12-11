@@ -83,6 +83,10 @@ const AD_HOSTS = [
   'sovrn.com',
   'triplelift.com',
   'turn.com',
+  'cohunefocused.cfd',
+  'remrevote.com',
+  'createlouisville.org',
+  'tagivi.com',
 ];
 
 const TRACKER_HOSTS = [

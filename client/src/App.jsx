@@ -69,9 +69,11 @@ export default function App() {
                 <Route element={<ProtectedShell />}>
                   <Route path="/" element={<HomePage />} />
                   <Route path="/profiles" element={<ProfilesPage />} />
-                  <Route path="/watch/:mediaType/:id" element={<WatchPage />} />
-                  <Route path="/watch/:mediaType/:id/:episode" element={<WatchPage />} />
-                  <Route path="/watch/:mediaType/:id/:season/:episode" element={<WatchPage />} />
+                  <Route path="/watch" element={<WatchPage />}>
+                    <Route path=":mediaType/:id" element={null} />
+                    <Route path=":mediaType/:id/:episode" element={null} />
+                    <Route path=":mediaType/:id/:season/:episode" element={null} />
+                  </Route>
                   <Route path="/movies" element={<BrowsePage type="movie" />} />
                   <Route path="/series" element={<BrowsePage type="tv" />} />
                   <Route path="/anime" element={<BrowsePage type="anime" />} />
