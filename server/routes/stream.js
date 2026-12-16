@@ -239,6 +239,11 @@ router.get('/servers', async (req, res) => {
           supportsSubtitles: false,
         },
         {
+          url: `https://vidbolt.pro/${mediaPath}`,
+          audio: 'HD',
+          supportsSubtitles: false,
+        },
+        {
           url: `https://ollyembed.pages.dev/${mediaPath}`,
           audio: 'HD',
           supportsSubtitles: false,
@@ -259,6 +264,10 @@ router.get('/servers', async (req, res) => {
         },
         {
           url: `https://embed.vidrift.net/embed/anilist/${cleanId}/${episode}?fs=parent&autonext=0`,
+          audio: 'HD',
+        },
+        {
+          url: `https://vidbolt.pro/anime/${cleanId}/${episode}`,
           audio: 'HD',
         }
       );
