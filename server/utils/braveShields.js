@@ -75,6 +75,7 @@ const EXTRA_AD_HOSTS = [
   'hafisquilts.click',
   'histats.com',
   'stats.vidbolt.pro',
+  'stats.vidbolt.xyz',
   'popads.net',
   'popcash.net',
   'monetag.com',
@@ -92,6 +93,7 @@ const EXTRA_AD_HOSTS = [
 
 const EXTRA_AD_URL_PATTERNS = [
   /\/embed\/[0-9a-f]{24,}\.js(?:\?|$)/i,
+  /\/player\/p-k4hMGBCC\.js(?:\?|$)/i,
   /\/assets\/(?:adcheck|sbx|disable-devtool)\.js(?:\?|$)/i,
   /\/adcheck\.js(?:\?|$)/i,
   /\/disable-devtool\.js(?:\?|$)/i,

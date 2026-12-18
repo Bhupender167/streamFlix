@@ -18,7 +18,7 @@ const TOKEN_KEY = crypto
 const OLLY_ORIGIN = 'https://ollyembed.pages.dev';
 const VIDSRC_ORIGIN = 'https://vidsrc.mov';
 const VIDSRC_INNER_ORIGIN = 'https://vidsrc.sh';
-const VIDBOLT_ORIGIN = 'https://vidbolt.pro';
+const VIDBOLT_ORIGIN = 'https://vidbolt.xyz';
 const CHROME_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36';
 
@@ -298,7 +298,7 @@ router.get('/servers', async (req, res) => {
           supportsSubtitles: false,
         },
         {
-          url: `https://vidbolt.pro/embed/${mediaPath}`,
+          url: `https://vidbolt.xyz/embed/${mediaPath}`,
           audio: 'HD',
           supportsSubtitles: false,
         },
@@ -326,7 +326,7 @@ router.get('/servers', async (req, res) => {
           audio: 'HD',
         },
         {
-          url: `https://vidbolt.pro/embed/anime/${cleanId}/${episode}`,
+          url: `https://vidbolt.xyz/embed/anime/${cleanId}/${episode}`,
           audio: 'HD',
         }
       );
@@ -404,14 +404,20 @@ const sanitizeProxiedHtml = (rawHtml, upstreamUrl, pxBase, origin) => {
 
   // Strip known ad/popup/anti-sandbox/tracker scripts and document.write ad injectors before Brave filter pass
   html = html.replace(
-    /<script\b[^>]*\bsrc=(["'])[^"']*(?:\/assets\/(?:sbx|adcheck|disable-devtool)\.js|\/adcheck\.js|\/disable-devtool\.js|\/embed\/[0-9a-f]{24,}\.js|histats\.com|hafisquilts\.click|createlouisville\.org|tagivi\.com|stats\.vidbolt\.pro)[^"']*\1[^>]*>\s*<\/script>/gi,
+    /<script\b[^>]*\bsrc=(["'])[^"']*(?:\/assets\/(?:sbx|adcheck|disable-devtool)\.js|\/adcheck\.js|\/disable-devtool\.js|\/embed\/[0-9a-f]{24,}\.js|\/player\/p-k4hMGBCC\.js|histats\.com|hafisquilts\.click|createlouisville\.org|tagivi\.com|stats\.vidbolt\.(?:pro|xyz))[^"']*\1[^>]*>\s*<\/script>/gi,
     ''
   );
   html = html.replace(
     /document\.write(?:ln)?\s*\([^)]*(?:\/embed\/[0-9a-f]{24,}\.js|adcheck\.js|disable-devtool|hafisquilts|createlouisville|tagivi|histats)[^)]*\)\s*;?/gi,
     ''
   );
+  html = html.replace(/<script\b[^>]*>[\s\S]*?var KEYS=\{KeyI:1,KeyJ:1,KeyC:1\}[\s\S]*?<\/script>/gi, '');
   html = html.replace(/<meta\b[^>]*http-equiv=(["'])Content-Security-Policy\1[^>]*>/gi, '');
+  // Preserve full same-origin /api/stream/px/<token>/... path in browser Referer headers
+  html = html.replace(
+    /<meta\b[^>]*name=(["'])referrer\1[^>]*>/gi,
+    '<meta name="referrer" content="same-origin">'
+  );
 
   // Rewrite nested vidsrc.sh / stream iframes to run through our sanitizing proxy
   html = html.replace(
@@ -450,7 +456,7 @@ const sanitizeProxiedHtml = (rawHtml, upstreamUrl, pxBase, origin) => {
   const pxShim = `<script data-sf-px="1">(function(){
 var PX=${JSON.stringify(pxBase)};
 var UP=${JSON.stringify(origin)};
-var adHostRe=/hafisquilts|createlouisville|tagivi|cohunefocused|remrevote|histats|adcheck|disable-devtool|popunder|popads|popcash|monetag|admaven|propeller|onclk|acscdn|adsterra|exoclick|clickadu|tsyndicate|\\/[0-9a-f]{24,}\\.js/i;
+var adHostRe=/hafisquilts|createlouisville|tagivi|cohunefocused|remrevote|histats|adcheck|disable-devtool|p-k4hMGBCC|stats\.vidbolt|popunder|popads|popcash|monetag|admaven|propeller|onclk|acscdn|adsterra|exoclick|clickadu|tsyndicate|\\/[0-9a-f]{24,}\\.js/i;
 function rw(u){
   if(typeof u!=='string')return u;
   if(u.indexOf('/api/stream/px/')===0)return u;
@@ -547,11 +553,12 @@ const handleProxiedRequest = async (req, res) => {
   }
 
   res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('Referrer-Policy', 'origin');
+  res.setHeader('Referrer-Policy', 'same-origin');
   res.removeHeader('X-Frame-Options');
 
   try {
     let upstreamReferer = sealed.referer || `${sealed.origin}/`;
+    let matchedSelfPrefix = false;
     const browserRef = String(req.headers.referer || '');
     if (browserRef) {
       try {
@@ -560,11 +567,13 @@ const handleProxiedRequest = async (req, res) => {
         if (refUrl.pathname.startsWith(selfPrefix)) {
           const refTail = refUrl.pathname.slice(selfPrefix.length) || '/';
           upstreamReferer = `${sealed.origin}${refTail}${refUrl.search}`;
+          matchedSelfPrefix = true;
         }
       } catch {
         // Ignore malformed referer
       }
-    } else if (/^\/embed\/(?:player|iframe_player)\//i.test(subPath)) {
+    }
+    if (!matchedSelfPrefix && /^\/embed\/(?:player|iframe_player)\//i.test(subPath)) {
       upstreamReferer = `${sealed.origin}/`;
     }
 
