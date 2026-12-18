@@ -101,14 +101,38 @@ const unsealEmbedUrl = (token) => {
   }
 };
 
+const POPUP_BLOCKING_SANDBOX =
+  'allow-scripts allow-same-origin allow-forms allow-presentation';
+
+const getSandboxPolicyForUrl = (url) => {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    // Players with explicit window.open/sandbox blockers cannot run under iframe sandbox
+    if (
+      host === 'embed.vidrift.net' ||
+      host.endsWith('.vidrift.net') ||
+      host === 'playdrive.vip' ||
+      host.endsWith('.playdrive.vip')
+    ) {
+      return null;
+    }
+    return POPUP_BLOCKING_SANDBOX;
+  } catch {
+    return null;
+  }
+};
+
 const registerEmbed = (url, meta = {}) => {
   const token = sealEmbedUrl(url);
+  const sandboxPolicy =
+    meta.sandboxPolicy !== undefined ? meta.sandboxPolicy : getSandboxPolicyForUrl(url);
   return {
     id: token.slice(0, 16),
     label: meta.label || 'Server 1',
     audio: meta.audio || '',
     kind: 'embed',
     supportsSubtitles: Boolean(meta.supportsSubtitles),
+    sandboxPolicy,
     embedPath: `/api/stream/embed/${token}`,
   };
 };

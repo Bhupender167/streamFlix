@@ -22,6 +22,7 @@ import {
 import api, { resolveMediaUrl, getBackdropUrl } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { useInfoModal } from '../context/InfoModalContext';
+import { useShields } from '../context/ShieldContext';
 
 const EMBED_BRIDGE_PREFIX = ['vid', 'rift', ':'].join(''); // Upstream postMessage event prefix
 
@@ -36,6 +37,7 @@ export default function WatchPage() {
   const navigate = useNavigate();
   const { recordWatch, isInMyList, toggleMyList } = useAuth();
   const { openInfo, finishPlayTransition } = useInfoModal();
+  const { config: shieldConfig } = useShields();
 
   useEffect(() => {
     finishPlayTransition();
@@ -138,6 +140,10 @@ export default function WatchPage() {
   const activeEmbedSrc = activeServer?.embedPath
     ? resolveMediaUrl(activeServer.embedPath)
     : '';
+  const activeSandboxAttr =
+    shieldConfig?.enabled && shieldConfig?.blockPopups && activeServer?.sandboxPolicy
+      ? activeServer.sandboxPolicy
+      : undefined;
 
   const loadServers = useCallback(
     async (audioMode = animeAudio, customSub = subtitleUrl) => {
@@ -563,9 +569,10 @@ export default function WatchPage() {
             />
           ) : activeEmbedSrc ? (
             <iframe
-              key="streamflix-embed-player"
+              key={`embed-${activeSandboxAttr ? 'sbx' : 'open'}`}
               ref={iframeRef}
               src={activeEmbedSrc}
+              sandbox={activeSandboxAttr}
               title={details?.title || 'StreamFlix Player'}
               className="w-full h-full border-0"
               onLoad={() => {

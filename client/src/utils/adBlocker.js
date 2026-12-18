@@ -87,6 +87,7 @@ const AD_HOSTS = [
   'remrevote.com',
   'createlouisville.org',
   'tagivi.com',
+  'hafisquilts.click',
 ];
 
 const TRACKER_HOSTS = [

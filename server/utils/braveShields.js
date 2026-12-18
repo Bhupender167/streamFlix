@@ -72,6 +72,7 @@ const EXTRA_AD_HOSTS = [
   'remrevote.com',
   'createlouisville.org',
   'tagivi.com',
+  'hafisquilts.click',
   'histats.com',
 ];
 
