@@ -22,7 +22,7 @@ import {
 import api, { resolveMediaUrl, getBackdropUrl } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { useInfoModal } from '../context/InfoModalContext';
-import { useShields } from '../context/ShieldContext';
+import Spinner from '../components/Spinner';
 
 const EMBED_BRIDGE_PREFIX = ['vid', 'rift', ':'].join(''); // Upstream postMessage event prefix
 
@@ -37,7 +37,6 @@ export default function WatchPage() {
   const navigate = useNavigate();
   const { recordWatch, isInMyList, toggleMyList } = useAuth();
   const { openInfo, finishPlayTransition } = useInfoModal();
-  const { config: shieldConfig } = useShields();
 
   useEffect(() => {
     finishPlayTransition();
@@ -140,10 +139,6 @@ export default function WatchPage() {
   const activeEmbedSrc = activeServer?.embedPath
     ? resolveMediaUrl(activeServer.embedPath)
     : '';
-  const activeSandboxAttr =
-    shieldConfig?.enabled && shieldConfig?.blockPopups && activeServer?.sandboxPolicy
-      ? activeServer.sandboxPolicy
-      : undefined;
 
   const loadServers = useCallback(
     async (audioMode = animeAudio, customSub = subtitleUrl) => {
@@ -569,10 +564,9 @@ export default function WatchPage() {
             />
           ) : activeEmbedSrc ? (
             <iframe
-              key={`embed-${activeSandboxAttr ? 'sbx' : 'open'}`}
+              key="embed-open"
               ref={iframeRef}
               src={activeEmbedSrc}
-              sandbox={activeSandboxAttr}
               title={details?.title || 'StreamFlix Player'}
               className="w-full h-full border-0"
               onLoad={() => {
@@ -607,70 +601,24 @@ export default function WatchPage() {
             />
           ) : null}
 
-          {/* Cinematic Stream Loader Overlay */}
+          {/* Stream Spinner Overlay */}
           <div
-            className={`absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0a0a0a] transition-opacity duration-500 ${
+            className={`absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#070a12] transition-opacity duration-300 ${
               fetchingServers || playerLoading
                 ? 'opacity-100'
                 : 'opacity-0 pointer-events-none'
             }`}
           >
-            {details?.backdropPath && (
-              <img
-                src={getBackdropUrl(details.backdropPath, 'w1280')}
-                alt=""
-                className="absolute inset-0 w-full h-full object-cover opacity-25 blur-md scale-105"
-              />
+            <Spinner />
+            {showForceReveal && !fetchingServers && (
+              <button
+                type="button"
+                onClick={() => setPlayerLoading(false)}
+                className="mt-4 px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs text-zinc-200 transition cursor-pointer"
+              >
+                Show Player
+              </button>
             )}
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-black/80" />
-
-            <div className="relative z-10 flex flex-col items-center text-center px-4 sm:px-6 max-w-md">
-              <div className="relative w-14 h-14 sm:w-24 sm:h-24 mb-2.5 sm:mb-6 flex items-center justify-center">
-                <div className="absolute inset-0 rounded-full bg-cyan-500/25 blur-xl animate-pulse" />
-                <div className="absolute inset-0 rounded-full border-[2.5px] sm:border-[3px] border-white/10" />
-                <div className="absolute inset-0 rounded-full border-[2.5px] sm:border-[3px] border-transparent border-t-cyan-400 border-r-indigo-400/80 animate-spin" />
-                <div
-                  className="absolute inset-1.5 sm:inset-2.5 rounded-full border-[2px] sm:border-[2.5px] border-transparent border-b-white/80 border-l-white/40 animate-spin"
-                  style={{ animationDirection: 'reverse', animationDuration: '1.1s' }}
-                />
-                <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-indigo-500 to-cyan-500 shadow-lg shadow-cyan-500/40 flex items-center justify-center">
-                  <Play className="w-3 h-3 sm:w-4 sm:h-4 fill-white text-white ml-0.5" />
-                </div>
-              </div>
-
-              <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.2em] sm:tracking-[0.25em] text-cyan-400 mb-1">
-                {playerMode === 'trailer' ? 'Loading Trailer' : 'Preparing Stream'}
-              </p>
-              <h3 className="text-sm sm:text-xl font-bold text-white truncate max-w-[260px] sm:max-w-full">
-                {details?.title || 'StreamFlix Cinema'}
-              </h3>
-              {(safeType === 'tv' || safeType === 'anime') && (
-                <p className="text-[11px] sm:text-xs text-slate-300 mt-0.5 line-clamp-1">
-                  {safeType === 'anime'
-                    ? `Episode ${currentEpisode}`
-                    : `Season ${currentSeason} • Episode ${currentEpisode}`}
-                  {currentEpObj?.name ? ` — ${currentEpObj.name}` : ''}
-                </p>
-              )}
-
-              <div className="w-40 sm:w-56 h-1 bg-white/10 rounded-full overflow-hidden mt-3 sm:mt-5">
-                <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-indigo-500 via-cyan-400 to-sky-300 animate-cinema-shimmer" />
-              </div>
-
-              <p className="hidden sm:block text-xs text-zinc-400 mt-3">
-                Connecting to {activeServer?.label || 'Server 1'}...
-              </p>
-
-              {showForceReveal && !fetchingServers && (
-                <button
-                  type="button"
-                  onClick={() => setPlayerLoading(false)}
-                  className="mt-2.5 sm:mt-4 px-3.5 sm:px-4 py-1 sm:py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] sm:text-xs text-zinc-200 transition cursor-pointer"
-                >
-                  Show Player
-                </button>
-              )}
-            </div>
           </div>
         </div>
       </div>
@@ -801,11 +749,7 @@ export default function WatchPage() {
             </div>
 
             {loading && episodes.length === 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {[1, 2, 3].map((n) => (
-                  <div key={n} className="h-24 bg-slate-800 rounded-xl animate-pulse" />
-                ))}
-              </div>
+              <Spinner className="py-10" />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[520px] overflow-y-auto pr-1">
                 {episodes.map((ep) => {

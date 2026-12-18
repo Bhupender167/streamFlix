@@ -1,12 +1,14 @@
 import mongoose from 'mongoose';
-import { NETFLIX_AVATARS } from '../utils/avatars.js';
+import { buildUsernameAvatarUrl } from '../utils/avatars.js';
 
 const profileSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 30 },
     avatar: {
       type: String,
-      default: NETFLIX_AVATARS[0],
+      default() {
+        return buildUsernameAvatarUrl(this.name || 'Profile');
+      },
     },
     isKids: { type: Boolean, default: false },
   },
@@ -78,7 +80,9 @@ const userSchema = new mongoose.Schema(
     },
     avatar: {
       type: String,
-      default: NETFLIX_AVATARS[0],
+      default() {
+        return buildUsernameAvatarUrl(this.name || 'User');
+      },
     },
     profiles: {
       type: [profileSchema],

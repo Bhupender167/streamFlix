@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Eye, EyeOff, Film, Sparkles } from 'lucide-react';
+import { AlertTriangle, Eye, EyeOff, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export default function AuthPage() {
@@ -49,8 +49,8 @@ export default function AuthPage() {
       {/* Top Logo */}
       <header className="relative z-10 px-6 md:px-14 py-6 flex items-center justify-between">
         <div className="inline-flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/25">
-            <Film className="w-5 h-5 text-white" />
+          <div className="w-9 h-9 rounded-xl overflow-hidden border border-cyan-400/35 shadow-lg shadow-cyan-500/20">
+            <img src="/logo.webp" alt="StreamFlix" className="w-full h-full object-cover" />
           </div>
           <span className="text-xl md:text-2xl font-extrabold tracking-tight text-white">
             Stream<span className="text-cyan-400">Flix</span>

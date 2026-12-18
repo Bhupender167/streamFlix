@@ -4,6 +4,7 @@ import { Search as SearchIcon, X } from 'lucide-react';
 import api from '../utils/api';
 import { isDirectTMDBPreferred, tryDirectTMDBSearch } from '../utils/tmdbDirect';
 import MediaCard from '../components/MediaCard';
+import Spinner from '../components/Spinner';
 
 export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -213,11 +214,7 @@ export default function SearchPage() {
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-4">
-          {Array.from({ length: 12 }).map((_, idx) => (
-            <div key={idx} className="aspect-[2/3] bg-zinc-800/70 rounded-md animate-pulse" />
-          ))}
-        </div>
+        <Spinner className="py-20" />
       ) : query.trim() && results.length === 0 ? (
         <div className="py-20 text-center text-zinc-400">
           <p className="text-lg font-medium text-white mb-1">

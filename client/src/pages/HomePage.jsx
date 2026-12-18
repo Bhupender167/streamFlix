@@ -4,6 +4,7 @@ import { isDirectTMDBPreferred, tryDirectTMDBHome } from '../utils/tmdbDirect';
 import { useAuth } from '../context/AuthContext';
 import HeroBillboard from '../components/HeroBillboard';
 import CarouselRow from '../components/CarouselRow';
+import Spinner from '../components/Spinner';
 
 export default function HomePage() {
   const { watchHistory, user, activeProfile } = useAuth();
@@ -105,19 +106,7 @@ export default function HomePage() {
         )}
 
         {loading ? (
-          [1, 2, 3].map((row) => (
-            <div key={row} className="px-4 md:px-10 mb-8">
-              <div className="h-6 w-52 bg-zinc-800 rounded mb-3 animate-pulse" />
-              <div className="flex gap-3 overflow-hidden">
-                {[1, 2, 3, 4, 5, 6, 7].map((card) => (
-                  <div
-                    key={card}
-                    className="shrink-0 w-40 md:w-48 aspect-[2/3] bg-zinc-800/70 rounded-md animate-pulse"
-                  />
-                ))}
-              </div>
-            </div>
-          ))
+          <Spinner className="py-20" />
         ) : (
           <>
             {catalog.rows.slice(0, 3).map((row) => (

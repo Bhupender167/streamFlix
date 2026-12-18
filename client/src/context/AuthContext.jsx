@@ -54,10 +54,17 @@ export const AuthProvider = ({ children }) => {
     try {
       const { data } = await api.get('/auth/me');
       setUser(data.user);
-      if (!activeProfile && data.user.profiles?.length) {
-        const first = data.user.profiles[0];
-        setActiveProfile(first);
-        localStorage.setItem('streamflix_profile', JSON.stringify(first));
+      if (data.user.profiles?.length) {
+        setActiveProfile((prev) => {
+          const matched =
+            prev &&
+            data.user.profiles.find(
+              (p) => (p._id && p._id === prev._id) || p.name === prev.name
+            );
+          const nextProfile = matched || data.user.profiles[0];
+          localStorage.setItem('streamflix_profile', JSON.stringify(nextProfile));
+          return nextProfile;
+        });
       }
       await fetchHistory();
     } catch {

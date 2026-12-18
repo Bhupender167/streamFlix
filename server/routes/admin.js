@@ -3,6 +3,7 @@ import { protect, requireAdmin } from '../middleware/auth.js';
 import User from '../models/User.js';
 import WatchHistory from '../models/WatchHistory.js';
 import WatchEvent from '../models/WatchEvent.js';
+import { resolveUsernameAvatar } from '../utils/avatars.js';
 
 const router = express.Router();
 
@@ -196,7 +197,7 @@ router.get('/users', async (req, res) => {
       isBlocked: u.isBlocked,
       blockedReason: u.blockedReason,
       blockedAt: u.blockedAt,
-      avatar: u.avatar,
+      avatar: resolveUsernameAvatar(u.name, u.avatar),
       myListCount: u.myList?.length || 0,
       watchCount: statsMap[u._id.toString()]?.watchCount || 0,
       lastWatchedAt: statsMap[u._id.toString()]?.lastWatchedAt || null,

@@ -74,11 +74,38 @@ const EXTRA_AD_HOSTS = [
   'tagivi.com',
   'hafisquilts.click',
   'histats.com',
+  'stats.vidbolt.pro',
+  'popads.net',
+  'popcash.net',
+  'monetag.com',
+  'admaven.com',
+  'propellerads.com',
+  'propellerclick.com',
+  'onclickalgo.com',
+  'onclkds.com',
+  'acscdn.com',
+  'adsterra.com',
+  'exoclick.com',
+  'clickadu.com',
+  'tsyndicate.com',
+];
+
+const EXTRA_AD_URL_PATTERNS = [
+  /\/embed\/[0-9a-f]{24,}\.js(?:\?|$)/i,
+  /\/assets\/(?:adcheck|sbx|disable-devtool)\.js(?:\?|$)/i,
+  /\/adcheck\.js(?:\?|$)/i,
+  /\/disable-devtool\.js(?:\?|$)/i,
+  /\/popunder|popads|clickunder/i,
+  /\/vast(?:\.xml|\?)|\/vmap(?:\.xml|\?)/i,
 ];
 
 const matchesExtraAdHost = (rawUrl) => {
+  const clean = String(rawUrl || '');
+  if (EXTRA_AD_URL_PATTERNS.some((re) => re.test(clean))) {
+    return true;
+  }
   try {
-    const host = new URL(String(rawUrl || '')).hostname.toLowerCase();
+    const host = new URL(clean).hostname.toLowerCase();
     return EXTRA_AD_HOSTS.some((d) => host === d || host.endsWith(`.${d}`));
   } catch {
     return false;
@@ -153,6 +180,8 @@ export const stripHtmlWithBraveEngine = (rawHtml, pageUrl) => {
   html = html.replace(/<!--\s*Histats\.com[\s\S]*?Histats\.com\s*END\s*-->/gi, '');
   html = html.replace(/<!--\s*Histats\.com[\s\S]*?<\/script>/gi, '');
   html = html.replace(/<noscript>[\s\S]*?histats\.com[\s\S]*?<\/noscript>/gi, '');
+  html = html.replace(/<script\b[^>]*>\s*\(function\s*\(\)\s*\{\s*if\s*\(!window\.DisableDevtool\)[\s\S]*?<\/script>/gi, '');
+  html = html.replace(/<script\b[^>]*>[\s\S]*?This player can\\?'t run in a sandboxed iframe[\s\S]*?<\/script>/gi, '');
 
   html = html.replace(/<iframe\b[^>]*\bsrc=(["'])([^"']+)\1[^>]*>\s*<\/iframe>/gi, (tag, _q, src) => {
     try {
@@ -196,7 +225,51 @@ export const stripHtmlWithBraveEngine = (rawHtml, pageUrl) => {
     // ignore cosmetic lookup errors
   }
 
-  const popupGuard = `<script>(function(){try{window.open=function(){return null;};}catch(e){}})();</script>`;
+  const popupGuard = `<script>(function(){
+try{var n=function(){return null;};Object.defineProperty(window,'open',{value:n,writable:false,configurable:false});}catch(e){try{window.open=function(){return null;};}catch(x){}}
+try{window.blur=function(){};}catch(e){}
+var adRe=/\\/[0-9a-f]{24,}\\.js|hafisquilts|createlouisville|tagivi|cohunefocused|remrevote|histats|adcheck|disable-devtool|popunder|popads|popcash|monetag|admaven|propeller|onclk|acscdn|adsterra|exoclick|clickadu|tsyndicate/i;
+function isExt(u){try{var p=new URL(String(u||''),location.href);return /^https?:$/.test(p.protocol)&&p.origin!==location.origin;}catch(e){return false;}}
+document.addEventListener('click',function(ev){
+  var a=ev.target&&ev.target.closest?ev.target.closest('a[href]'):null;
+  if(!a)return;
+  var h=a.getAttribute('href')||'';
+  var t=(a.getAttribute('target')||'').toLowerCase();
+  if(t==='_blank'||adRe.test(h)||isExt(h)){ev.preventDefault();ev.stopPropagation();}
+},true);
+try{
+  var oc=document.createElement.bind(document);
+  document.createElement=function(tag,opts){
+    var el=oc(tag,opts);
+    var lt=String(tag||'').toLowerCase();
+    if(lt==='a'){
+      var oclk=el.click.bind(el);
+      el.click=function(){
+        var h=el.getAttribute('href')||el.href||'';
+        var t=(el.getAttribute('target')||el.target||'').toLowerCase();
+        if(t==='_blank'||adRe.test(h)||isExt(h))return;
+        return oclk();
+      };
+    }
+    return el;
+  };
+}catch(e){}
+try{
+  new MutationObserver(function(ms){
+    for(var i=0;i<ms.length;i++){
+      var ns=ms[i].addedNodes;
+      for(var j=0;j<ns.length;j++){
+        var node=ns[j];
+        if(!node||node.nodeType!==1)continue;
+        if(node.tagName==='SCRIPT'||node.tagName==='IFRAME'){
+          var src=node.getAttribute&&node.getAttribute('src')||'';
+          if(src&&adRe.test(src)){node.remove();}
+        }
+      }
+    }
+  }).observe(document.documentElement,{childList:true,subtree:true});
+}catch(e){}
+})();</script>`;
   if (/<\/head>/i.test(html)) {
     html = html.replace(/<\/head>/i, `${cosmeticCss}\n${popupGuard}\n</head>`);
   } else {

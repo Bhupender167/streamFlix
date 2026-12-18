@@ -2,11 +2,9 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
 import { generateToken, protect } from '../middleware/auth.js';
-import { NETFLIX_AVATARS } from '../utils/avatars.js';
+import { buildUsernameAvatarUrl, resolveUsernameAvatar } from '../utils/avatars.js';
 
 const router = express.Router();
-
-const AVATAR_PRESETS = NETFLIX_AVATARS;
 
 const getCookieOptions = (req) => {
   const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
@@ -26,8 +24,11 @@ const sanitizeUser = (user) => ({
   role: user.role,
   isBlocked: user.isBlocked,
   blockedReason: user.blockedReason,
-  avatar: user.avatar,
-  profiles: user.profiles,
+  avatar: resolveUsernameAvatar(user.name, user.avatar),
+  profiles: (user.profiles || []).map((p) => ({
+    ...(typeof p.toObject === 'function' ? p.toObject() : p),
+    avatar: resolveUsernameAvatar(p.name, p.avatar),
+  })),
   myList: user.myList,
   likedTitles: user.likedTitles,
   lastLoginAt: user.lastLoginAt,
@@ -51,19 +52,21 @@ router.post('/register', async (req, res) => {
       return res.status(409).json({ message: 'An account with this email already exists.' });
     }
 
+    const cleanName = name.trim();
     const passwordHash = await bcrypt.hash(password, 10);
-    const avatar = AVATAR_PRESETS[Math.floor(Math.random() * AVATAR_PRESETS.length)];
+    const avatar = buildUsernameAvatarUrl(cleanName);
+    const mainProfileName = cleanName.split(' ')[0] || cleanName;
     const hasAdmin = await User.exists({ role: 'admin' });
 
     const user = await User.create({
-      name: name.trim(),
+      name: cleanName,
       email: email.toLowerCase().trim(),
       passwordHash,
       role: hasAdmin ? 'user' : 'admin',
       avatar,
       profiles: [
-        { name: name.trim().split(' ')[0] || 'Main', avatar, isKids: false },
-        { name: 'Kids', avatar: AVATAR_PRESETS[3], isKids: true },
+        { name: mainProfileName, avatar: buildUsernameAvatarUrl(mainProfileName), isKids: false },
+        { name: 'Kids', avatar: buildUsernameAvatarUrl(`${cleanName}-Kids`), isKids: true },
       ],
       lastLoginAt: new Date(),
     });
@@ -143,7 +146,7 @@ router.post('/profiles', protect, async (req, res) => {
 
     req.user.profiles.push({
       name: name.trim(),
-      avatar: avatar || AVATAR_PRESETS[req.user.profiles.length % AVATAR_PRESETS.length],
+      avatar: avatar || buildUsernameAvatarUrl(name.trim()),
       isKids: Boolean(isKids),
     });
     await req.user.save();

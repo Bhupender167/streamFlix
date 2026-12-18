@@ -11,10 +11,9 @@ import {
   ChevronDown,
   Menu,
   Home,
-  Film,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import ShieldBadge from './ShieldBadge';
+import { getUsernameAvatarUrl, getInitialsFallbackAvatar } from '../utils/avatar';
 
 export default function Navbar() {
   const { user, activeProfile, logout } = useAuth();
@@ -72,9 +71,9 @@ export default function Navbar() {
     >
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-3">
         <div className="flex items-center gap-4 lg:gap-6 min-w-0">
-          <Link to="/" className="flex items-center gap-2 shrink-0 group">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-md shadow-indigo-500/25 group-hover:scale-105 transition-transform">
-              <Film className="w-4 h-4 text-white" />
+          <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
+            <div className="w-8 h-8 rounded-lg overflow-hidden border border-cyan-400/35 shadow-md shadow-cyan-500/20 group-hover:scale-105 transition-transform bg-[#0b101b]">
+              <img src="/logo.webp" alt="StreamFlix" className="w-full h-full object-cover" />
             </div>
             <span className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white leading-none">
               Stream<span className="text-cyan-400">Flix</span>
@@ -118,9 +117,6 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
-          {/* Brave-style Ad & Tracker Shield */}
-          <ShieldBadge compact />
-
           {/* Single Search Icon navigating to dedicated Search page */}
           {!isSearchPage && (
             <Link
@@ -151,9 +147,13 @@ export default function Navbar() {
               className="flex items-center gap-1.5 group cursor-pointer"
             >
               <img
-                src={activeProfile?.avatar || user?.avatar}
+                src={getUsernameAvatarUrl(activeProfile?.name || user?.name, activeProfile?.avatar || user?.avatar)}
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = getInitialsFallbackAvatar(activeProfile?.name || user?.name);
+                }}
                 alt={activeProfile?.name || user?.name}
-                className="w-8 h-8 rounded-lg object-cover border border-white/20"
+                className="w-8 h-8 rounded-lg object-cover border border-white/20 bg-slate-900"
               />
               <ChevronDown
                 className={`w-4 h-4 text-slate-300 transition-transform ${

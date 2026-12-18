@@ -17,7 +17,9 @@ import {
   Crown,
 } from 'lucide-react';
 import api, { getPosterUrl } from '../utils/api';
+import { getUsernameAvatarUrl, getInitialsFallbackAvatar } from '../utils/avatar';
 import { useAuth } from '../context/AuthContext';
+import Spinner from '../components/Spinner';
 
 export default function AdminDashboardPage() {
   const { user: currentUser } = useAuth();
@@ -235,7 +237,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {loading ? (
-        <div className="h-72 bg-[#0d1322] rounded-2xl animate-pulse" />
+        <Spinner className="py-24" />
       ) : tab === 'analytics' ? (
         <div className="space-y-6">
           {/* Charts Row */}
@@ -425,9 +427,13 @@ export default function AdminDashboardPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <img
-                        src={u.avatar}
+                        src={getUsernameAvatarUrl(u.name, u.avatar)}
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = getInitialsFallbackAvatar(u.name);
+                        }}
                         alt={u.name}
-                        className="w-10 h-10 rounded object-cover border border-white/10 shrink-0"
+                        className="w-10 h-10 rounded object-cover border border-white/10 shrink-0 bg-slate-900"
                       />
                       <div className="min-w-0">
                         <p className="font-semibold text-white truncate">
@@ -530,9 +536,13 @@ export default function AdminDashboardPage() {
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-3 min-w-0">
                           <img
-                            src={u.avatar}
+                            src={getUsernameAvatarUrl(u.name, u.avatar)}
+                            onError={(e) => {
+                              e.currentTarget.onerror = null;
+                              e.currentTarget.src = getInitialsFallbackAvatar(u.name);
+                            }}
                             alt={u.name}
-                            className="w-9 h-9 rounded object-cover border border-white/10 shrink-0"
+                            className="w-9 h-9 rounded object-cover border border-white/10 shrink-0 bg-slate-900"
                           />
                           <div className="min-w-0">
                             <p className="font-semibold text-white truncate">

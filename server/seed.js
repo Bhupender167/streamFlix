@@ -1,18 +1,28 @@
 import User from './models/User.js';
-import { NETFLIX_AVATARS } from './utils/avatars.js';
+import { buildUsernameAvatarUrl, isLegacyAvatarUrl } from './utils/avatars.js';
 
 export const seedDatabase = async () => {
   try {
-    // Repair any legacy wikimedia avatar URLs on existing users
-    await User.updateMany(
-      { avatar: { $regex: 'wikimedia.org' } },
-      { $set: { avatar: NETFLIX_AVATARS[0] } }
-    );
-    await User.updateMany(
-      { 'profiles.avatar': { $regex: 'wikimedia.org' } },
-      { $set: { 'profiles.$[elem].avatar': NETFLIX_AVATARS[0] } },
-      { arrayFilters: [{ 'elem.avatar': { $regex: 'wikimedia.org' } }] }
-    );
+    // Migrate legacy static/Netflix SVG avatars to username-based API avatars
+    const users = await User.find({}).select('name avatar profiles');
+    for (const u of users) {
+      let dirty = false;
+      if (isLegacyAvatarUrl(u.avatar)) {
+        u.avatar = buildUsernameAvatarUrl(u.name);
+        dirty = true;
+      }
+      if (Array.isArray(u.profiles)) {
+        for (const p of u.profiles) {
+          if (isLegacyAvatarUrl(p.avatar)) {
+            p.avatar = buildUsernameAvatarUrl(p.name || u.name);
+            dirty = true;
+          }
+        }
+      }
+      if (dirty) {
+        await u.save();
+      }
+    }
   } catch (error) {
     console.error('Database startup maintenance error:', error.message);
   }

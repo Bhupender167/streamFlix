@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { buildCacheKey, cachedFetch } from './cache';
 
 const TMDB_KEY = '7250409e02af2183ea18864b625fb281';
 const tmdbDirectApi = axios.create({
@@ -29,13 +30,22 @@ const normalize = (item, fallbackType = null) => ({
   adult: Boolean(item.adult),
 });
 
-const getDirect = (endpoint, params = {}) =>
-  tmdbDirectApi
-    .get(endpoint, { params: { api_key: TMDB_KEY, language: 'en-US', ...params } })
-    .then((r) => {
-      directPreferred = true;
-      return r.data;
-    });
+const TMDB_DIRECT_TTL_MS = 15 * 60 * 1000;
+
+const getDirect = (endpoint, params = {}) => {
+  const key = buildCacheKey(`tmdb_direct:${endpoint}`, params);
+  return cachedFetch(
+    key,
+    () =>
+      tmdbDirectApi
+        .get(endpoint, { params: { api_key: TMDB_KEY, language: 'en-US', ...params } })
+        .then((r) => {
+          directPreferred = true;
+          return r.data;
+        }),
+    { ttlMs: TMDB_DIRECT_TTL_MS, persist: true }
+  );
+};
 
 export const tryDirectTMDBHome = async () => {
   const [
@@ -194,7 +204,7 @@ export const tryDirectTMDBGenres = async () => {
   };
 };
 
-export const tryDirectTMDBBrowse = async (type, genre = 'all', sort = 'popularity.desc', page = 1) => {
+export const tryDirectTMDBBrowse = async (type, genre = 'all', sort = 'popularity.desc', page = 1, lang = 'all') => {
   if (type === 'new') {
     const [upcomingMovies, airingTodayTv, trending] = await Promise.all([
       getDirect('/movie/upcoming', { page }),
@@ -223,6 +233,9 @@ export const tryDirectTMDBBrowse = async (type, genre = 'all', sort = 'popularit
   };
   if (genre && genre !== 'all') {
     params.with_genres = genre;
+  }
+  if (lang && lang !== 'all') {
+    params.with_original_language = lang;
   }
 
   const data = await getDirect(`/discover/${mediaType}`, params);

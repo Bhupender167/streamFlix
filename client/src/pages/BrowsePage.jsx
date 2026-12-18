@@ -7,6 +7,7 @@ import {
   tryDirectTMDBGenres,
 } from '../utils/tmdbDirect';
 import MediaCard from '../components/MediaCard';
+import Spinner from '../components/Spinner';
 
 export default function BrowsePage({ type = 'movie' }) {
   const [items, setItems] = useState([]);
@@ -29,6 +30,7 @@ export default function BrowsePage({ type = 'movie' }) {
   const Icon = meta.icon;
 
   useEffect(() => {
+    setItems([]);
     setSelectedGenre('all');
     setSelectedLang('all');
     setSort(type === 'anime' ? 'POPULARITY_DESC' : 'popularity.desc');
@@ -91,15 +93,20 @@ export default function BrowsePage({ type = 'movie' }) {
 
       try {
         let data = null;
+        const safeSort =
+          type === 'anime'
+            ? (sort.includes('.') ? 'POPULARITY_DESC' : sort)
+            : (sort.includes('_') ? 'popularity.desc' : sort);
+
         if (type === 'anime') {
           const res = await api.get('/anilist/browse', {
-            params: { genre: selectedGenre, sort, page },
+            params: { genre: selectedGenre, sort: safeSort, page },
           });
           data = res.data;
         } else {
           if (isDirectTMDBPreferred()) {
             try {
-              data = await tryDirectTMDBBrowse(type, selectedGenre, sort, page);
+              data = await tryDirectTMDBBrowse(type, selectedGenre, safeSort, page, selectedLang);
             } catch {
               // fallback
             }
@@ -107,12 +114,12 @@ export default function BrowsePage({ type = 'movie' }) {
 
           if (!data) {
             const res = await api.get(`/tmdb/browse/${type}`, {
-              params: { genre: selectedGenre, sort, page, lang: selectedLang },
+              params: { genre: selectedGenre, sort: safeSort, page, lang: selectedLang },
             });
             data = res.data;
             if (data?.source === 'fallback') {
               try {
-                data = await tryDirectTMDBBrowse(type, selectedGenre, sort, page);
+                data = await tryDirectTMDBBrowse(type, selectedGenre, safeSort, page, selectedLang);
               } catch {
                 // keep fallback
               }
@@ -245,11 +252,7 @@ export default function BrowsePage({ type = 'movie' }) {
 
       {/* Results Grid */}
       {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
-          {Array.from({ length: 18 }).map((_, i) => (
-            <div key={i} className="aspect-[2/3] bg-zinc-800/70 rounded-md animate-pulse" />
-          ))}
-        </div>
+        <Spinner className="py-24" />
       ) : (
         <>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">

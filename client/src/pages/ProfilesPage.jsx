@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Trash2, ShieldCheck, Edit3, Check } from 'lucide-react';
 import api from '../utils/api';
+import { getUsernameAvatarUrl, getInitialsFallbackAvatar } from '../utils/avatar';
 import { useAuth } from '../context/AuthContext';
 
 export default function ProfilesPage() {
@@ -67,9 +68,13 @@ export default function ProfilesPage() {
               }`}
             >
               <img
-                src={profile.avatar}
+                src={getUsernameAvatarUrl(profile.name, profile.avatar)}
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = getInitialsFallbackAvatar(profile.name);
+                }}
                 alt={profile.name}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover bg-slate-900"
               />
               {profile.isKids && (
                 <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 text-[10px] font-extrabold bg-amber-400 text-black rounded">
@@ -115,15 +120,22 @@ export default function ProfilesPage() {
           className="mt-8 w-full max-w-sm bg-[#0d1322] border border-white/15 rounded-2xl p-5 space-y-4"
         >
           <h2 className="text-lg font-bold text-white">New Profile</h2>
-          <input
-            type="text"
-            required
-            maxLength={30}
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="Profile Name"
-            className="w-full px-3.5 py-2.5 rounded-lg bg-[#070a12] border border-slate-700 text-white text-sm outline-none focus:border-cyan-400"
-          />
+          <div className="flex items-center gap-3">
+            <img
+              src={getUsernameAvatarUrl(newName.trim() || 'New Profile')}
+              alt="Avatar preview"
+              className="w-12 h-12 rounded-xl object-cover border border-white/20 bg-slate-900 shrink-0"
+            />
+            <input
+              type="text"
+              required
+              maxLength={30}
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Profile Name"
+              className="w-full px-3.5 py-2.5 rounded-lg bg-[#070a12] border border-slate-700 text-white text-sm outline-none focus:border-cyan-400"
+            />
+          </div>
           <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
             <input
               type="checkbox"

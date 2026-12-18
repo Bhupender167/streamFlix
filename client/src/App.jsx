@@ -5,8 +5,9 @@ import { InfoModalProvider } from './context/InfoModalContext';
 import { ShieldProvider } from './context/ShieldContext';
 import Navbar from './components/Navbar';
 import InfoModal from './components/InfoModal';
-import GlobalNetworkLoader from './components/GlobalNetworkLoader';
 import PlayNavigationLoader from './components/PlayNavigationLoader';
+import SplashScreen from './components/SplashScreen';
+import Spinner from './components/Spinner';
 
 const AuthPage = lazy(() => import('./pages/AuthPage'));
 const ProfilesPage = lazy(() => import('./pages/ProfilesPage'));
@@ -21,7 +22,7 @@ const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'));
 function PageLoader() {
   return (
     <div className="min-h-screen bg-[#070a12] flex items-center justify-center">
-      <div className="w-10 h-10 border-4 border-cyan-400 border-t-transparent rounded-full animate-spin" />
+      <Spinner />
     </div>
   );
 }
@@ -60,7 +61,7 @@ export default function App() {
       <AuthProvider>
         <ShieldProvider>
           <InfoModalProvider>
-            <GlobalNetworkLoader />
+            <SplashScreen />
             <PlayNavigationLoader />
             <Suspense fallback={<PageLoader />}>
               <Routes>

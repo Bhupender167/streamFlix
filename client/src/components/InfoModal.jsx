@@ -21,6 +21,7 @@ import {
 } from '../utils/tmdbDirect';
 import { useAuth } from '../context/AuthContext';
 import { useInfoModal } from '../context/InfoModalContext';
+import Spinner from './Spinner';
 
 export default function InfoModal() {
   const { modalTarget, closeInfo, openInfo, playTransition, startPlayTransition } = useInfoModal();
@@ -216,11 +217,7 @@ export default function InfoModal() {
         </button>
 
         {loading || !details ? (
-          <div className="p-5 sm:p-10 space-y-4">
-            <div className="h-56 sm:h-72 bg-zinc-800 rounded-lg animate-pulse" />
-            <div className="h-8 w-2/3 sm:w-1/2 bg-zinc-800 rounded animate-pulse" />
-            <div className="h-24 bg-zinc-800 rounded animate-pulse" />
-          </div>
+          <Spinner className="py-28" />
         ) : (
           <>
             {/* Hero Banner or Trailer Player */}
@@ -464,11 +461,7 @@ export default function InfoModal() {
                   </div>
 
                   {loadingEpisodes ? (
-                    <div className="space-y-3">
-                      {[1, 2, 3].map((n) => (
-                        <div key={n} className="h-24 bg-zinc-800/60 rounded-lg animate-pulse" />
-                      ))}
-                    </div>
+                    <Spinner className="py-12" />
                   ) : (
                     <div className="max-h-[420px] overflow-y-auto divide-y divide-white/10 border border-white/10 rounded-lg bg-black/25">
                       {episodes.map((ep) => (
