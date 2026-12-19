@@ -124,6 +124,10 @@ export default function ProfilesPage() {
           <div className="flex items-center gap-3">
             <img
               src={getUsernameAvatarUrl(newName.trim() || 'New Profile')}
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = getInitialsFallbackAvatar(newName.trim() || 'New Profile');
+              }}
               alt="Avatar preview"
               className="w-12 h-12 rounded-xl object-cover border border-white/20 bg-slate-900 shrink-0"
             />

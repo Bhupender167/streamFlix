@@ -36,6 +36,20 @@ export default function InfoModal() {
   const [activeTrailerKey, setActiveTrailerKey] = useState(null);
 
   useEffect(() => {
+    if (!modalTarget) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') closeInfo();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [modalTarget, closeInfo]);
+
+  useEffect(() => {
     if (!modalTarget) {
       setDetails(null);
       setActiveTrailerKey(null);

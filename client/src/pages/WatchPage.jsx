@@ -376,6 +376,7 @@ export default function WatchPage() {
           <div className="flex items-center gap-1.5 bg-zinc-900 border border-white/15 rounded px-2.5 py-1.5">
             <MonitorPlay className="w-3.5 h-3.5 text-zinc-400" />
             <select
+              aria-label="Select Server"
               value={playerMode === 'trailer' ? 'trailer' : String(selectedServerIdx)}
               onChange={(e) => {
                 if (e.target.value === 'trailer') {
@@ -412,6 +413,7 @@ export default function WatchPage() {
             <div className="flex items-center gap-1.5 bg-zinc-900 border border-white/15 rounded px-2.5 py-1.5">
               <Globe className="w-3.5 h-3.5 text-zinc-400" />
               <select
+                aria-label="Anime Audio"
                 value={animeAudio}
                 onChange={(e) => {
                   setAnimeAudio(e.target.value);
@@ -767,15 +769,20 @@ export default function WatchPage() {
                       }`}
                     >
                       <div className="relative w-28 aspect-video rounded-lg overflow-hidden bg-slate-800 shrink-0">
-                        <img
-                          src={
-                            ep.stillPath
-                              ? getBackdropUrl(ep.stillPath, 'w300')
-                              : getBackdropUrl(details.backdropPath, 'w300')
-                          }
-                          alt={ep.name}
-                          className="w-full h-full object-cover"
-                        />
+                        {(ep.stillPath || details?.backdropPath) && (
+                          <img
+                            src={
+                              ep.stillPath
+                                ? getBackdropUrl(ep.stillPath, 'w300')
+                                : getBackdropUrl(details.backdropPath, 'w300')
+                            }
+                            alt={ep.name}
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                            className="w-full h-full object-cover"
+                          />
+                        )}
                         <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
                           <Play className="w-4 h-4 fill-white text-white" />
                         </div>

@@ -145,6 +145,8 @@ export default function Navbar() {
           <div className="relative" ref={dropdownRef}>
             <button
               onClick={() => setMenuOpen((prev) => !prev)}
+              aria-label="Profile menu"
+              aria-expanded={menuOpen}
               className="flex items-center gap-1.5 group cursor-pointer"
             >
               <img

@@ -160,6 +160,7 @@ export default function MediaCard({ item, rank = null, historyItem = null, fluid
               onClick={handlePlay}
               className="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center hover:bg-zinc-200 transition cursor-pointer"
               title="Play now"
+              aria-label={`Play ${item.title}`}
             >
               <Play className="w-4 h-4 fill-black ml-0.5" />
             </button>
@@ -167,6 +168,7 @@ export default function MediaCard({ item, rank = null, historyItem = null, fluid
               onClick={handleList}
               className="w-8 h-8 rounded-full bg-zinc-900/90 border border-white/50 text-white flex items-center justify-center hover:border-white transition cursor-pointer"
               title={inList ? 'Remove from My List' : 'Add to My List'}
+              aria-label={inList ? `Remove ${item.title} from My List` : `Add ${item.title} to My List`}
             >
               {inList ? <Check className="w-4 h-4 text-emerald-400" /> : <Plus className="w-4 h-4" />}
             </button>
@@ -176,6 +178,7 @@ export default function MediaCard({ item, rank = null, historyItem = null, fluid
                 liked ? 'border-cyan-400 text-cyan-400' : 'border-white/40 text-white hover:border-white'
               }`}
               title={liked ? 'Liked' : 'Like'}
+              aria-label={liked ? `Unlike ${item.title}` : `Like ${item.title}`}
             >
               <ThumbsUp className={`w-3.5 h-3.5 ${liked ? 'fill-cyan-400' : ''}`} />
             </button>
@@ -183,6 +186,7 @@ export default function MediaCard({ item, rank = null, historyItem = null, fluid
               onClick={handleInfo}
               className="ml-auto w-8 h-8 rounded-full bg-zinc-900/90 border border-white/50 text-white flex items-center justify-center hover:border-white transition cursor-pointer"
               title="More Info"
+              aria-label={`More info about ${item.title}`}
             >
               <Info className="w-4 h-4" />
             </button>
