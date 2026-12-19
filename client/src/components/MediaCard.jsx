@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Play, Plus, Check, ThumbsUp, Info, Star } from 'lucide-react';
-import { getPosterUrl, getBackdropUrl } from '../utils/api';
+import { getPosterUrl } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { useInfoModal } from '../context/InfoModalContext';
 
@@ -54,9 +54,12 @@ export default function MediaCard({ item, rank = null, historyItem = null, fluid
         </span>
         <div className="relative z-10 w-32 sm:w-36 md:w-40 aspect-[2/3] rounded-xl overflow-hidden bg-[#0d1322] shadow-lg border border-white/10 group-hover:border-cyan-400/50 transition-all duration-300 group-hover:scale-105">
           <img
-            src={getPosterUrl(item.posterPath, 'w342')}
+            src={getPosterUrl(item.posterPath || item.backdropPath, 'w342')}
             alt={item.title}
             loading="lazy"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity p-2.5 flex flex-col justify-end">
@@ -92,13 +95,12 @@ export default function MediaCard({ item, rank = null, historyItem = null, fluid
     >
       <div className="relative aspect-[2/3] w-full overflow-hidden">
         <img
-          src={
-            historyItem
-              ? getBackdropUrl(item.backdropPath || item.posterPath, 'w780')
-              : getPosterUrl(item.posterPath, 'w342')
-          }
+          src={getPosterUrl(item.posterPath || item.backdropPath, 'w342')}
           alt={item.title}
           loading="lazy"
+          onError={(e) => {
+            e.currentTarget.style.display = 'none';
+          }}
           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
 

@@ -12,16 +12,14 @@ export default function HeroBillboard({ hero }) {
   const [playTrailer, setPlayTrailer] = useState(false);
   const [muted, setMuted] = useState(true);
 
-  if (!hero) {
-    return (
-      <div className="relative h-[75vh] md:h-[86vh] w-full bg-zinc-900 animate-pulse" />
-    );
-  }
+  if (!hero) return null;
 
   const inList = isInMyList(hero.id, hero.mediaType);
 
   const handlePlay = () => {
-    if (hero.mediaType === 'tv') {
+    if (hero.mediaType === 'anime') {
+      navigate(`/watch/anime/${hero.id}/1`);
+    } else if (hero.mediaType === 'tv') {
       navigate(`/watch/tv/${hero.id}/1/1`);
     } else {
       navigate(`/watch/movie/${hero.id}`);

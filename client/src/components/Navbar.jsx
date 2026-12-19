@@ -70,12 +70,12 @@ export default function Navbar() {
       }`}
     >
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-4 lg:gap-6 min-w-0">
-          <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
+        <div className="flex items-center gap-2 sm:gap-4 lg:gap-6 min-w-0">
+          <Link to="/" className="flex items-center gap-2 sm:gap-2.5 shrink-0 group">
             <div className="w-8 h-8 rounded-lg overflow-hidden border border-cyan-400/35 shadow-md shadow-cyan-500/20 group-hover:scale-105 transition-transform bg-[#0b101b]">
               <img src="/logo.webp" alt="StreamFlix" className="w-full h-full object-cover" />
             </div>
-            <span className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white leading-none">
+            <span className="font-display text-lg sm:text-2xl font-bold tracking-tight text-white leading-none">
               Stream<span className="text-cyan-400">Flix</span>
             </span>
           </Link>
@@ -83,11 +83,12 @@ export default function Navbar() {
           {!isHome && (
             <Link
               to="/"
-              className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition shrink-0"
+              className="lg:hidden inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition shrink-0"
               aria-label="Go to Home"
+              title="Home"
             >
               <Home className="w-3.5 h-3.5 text-cyan-300" />
-              <span>Home</span>
+              <span className="hidden sm:inline">Home</span>
             </Link>
           )}
 

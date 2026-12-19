@@ -180,9 +180,11 @@ export default function BrowsePage({ type = 'movie' }) {
                 <option value="fr">French</option>
               </select>
             )}
-            <label className="text-xs text-slate-400 font-medium">Sort by:</label>
+            <label htmlFor="browse-sort" className="text-xs text-slate-400 font-medium">Sort by:</label>
             {type === 'anime' ? (
               <select
+                id="browse-sort"
+                aria-label="Sort titles"
                 value={sort}
                 onChange={(e) => {
                   setSort(e.target.value);
@@ -197,6 +199,8 @@ export default function BrowsePage({ type = 'movie' }) {
               </select>
             ) : (
               <select
+                id="browse-sort"
+                aria-label="Sort titles"
                 value={sort}
                 onChange={(e) => {
                   setSort(e.target.value);
@@ -217,7 +221,8 @@ export default function BrowsePage({ type = 'movie' }) {
 
       {/* Genre Chips */}
       {genres.length > 0 && (
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-4 mb-6">
+        <div className="relative mb-6">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-4 pr-8">
           <button
             onClick={() => {
               setSelectedGenre('all');
@@ -247,6 +252,8 @@ export default function BrowsePage({ type = 'movie' }) {
               {g.name}
             </button>
           ))}
+          </div>
+          <div className="pointer-events-none absolute right-0 top-0 bottom-4 w-10 bg-gradient-to-l from-[#070a12] to-transparent" />
         </div>
       )}
 

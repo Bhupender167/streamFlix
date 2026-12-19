@@ -205,6 +205,9 @@ export default function InfoModal() {
       className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm overflow-y-auto flex justify-center items-start p-0 sm:py-8 sm:px-6"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={details?.title || 'Title Details'}
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-4xl min-h-screen sm:min-h-0 bg-[#0d1322] rounded-none sm:rounded-2xl overflow-hidden shadow-2xl border-0 sm:border sm:border-white/10"
       >

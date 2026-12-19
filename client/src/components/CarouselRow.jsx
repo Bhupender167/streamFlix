@@ -20,9 +20,6 @@ export default function CarouselRow({ title, items = [], variant = 'default', is
         <h2 className="font-display text-lg md:text-xl font-bold text-white tracking-tight flex items-center gap-2.5">
           <span className="w-1 h-5 rounded-full bg-gradient-to-b from-indigo-400 to-cyan-400" />
           {title}
-          <span className="text-xs font-medium text-cyan-400 opacity-0 group-hover/row:opacity-100 transition-opacity">
-            Explore &rsaquo;
-          </span>
         </h2>
       </div>
 

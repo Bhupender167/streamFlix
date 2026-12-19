@@ -61,6 +61,7 @@ export default function ProfilesPage() {
           <div key={profile._id} className="group flex flex-col items-center gap-3 relative">
             <button
               onClick={() => handleSelect(profile)}
+              aria-label={`Select profile ${profile.name}`}
               className={`relative w-28 h-28 sm:w-36 sm:h-36 rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
                 managing
                   ? 'border-zinc-500 opacity-75'

@@ -72,6 +72,14 @@ export default function HomePage() {
     };
   }, []);
 
+  if (loading && !catalog.hero && catalog.rows.length === 0) {
+    return (
+      <div className="min-h-screen bg-[#070a12] flex items-center justify-center pt-16">
+        <Spinner />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#070a12] pb-16">
       <HeroBillboard hero={catalog.hero} />
