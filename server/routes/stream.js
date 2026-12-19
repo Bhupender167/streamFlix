@@ -17,60 +17,8 @@ const TOKEN_KEY = crypto
 
 const OLLY_ORIGIN = 'https://ollyembed.pages.dev';
 const VIDSRC_ORIGIN = 'https://vidsrc.mov';
-const VIDSRC_INNER_ORIGIN = 'https://vidsrc.sh';
-const VIDBOLT_ORIGIN = 'https://vidbolt.xyz';
 const CHROME_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36';
-
-const isPrivateOrLoopbackHost = (hostname) => {
-  const h = String(hostname || '').toLowerCase();
-  if (!h || h === 'localhost' || h.endsWith('.local')) return true;
-  if (h === '::1' || h === '[::1]') return true;
-  const ipv4 = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
-  if (!ipv4) return false;
-  const [, a, b] = ipv4.map(Number);
-  return (
-    a === 127 ||
-    a === 10 ||
-    a === 0 ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168)
-  );
-};
-
-const sealOriginToken = (origin, referer = '') => {
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', TOKEN_KEY, iv);
-  const payload = JSON.stringify({
-    origin,
-    referer: referer || `${origin}/`,
-    exp: Date.now() + EMBED_TTL_MS,
-  });
-  const encrypted = Buffer.concat([cipher.update(payload, 'utf8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return Buffer.concat([iv, tag, encrypted]).toString('base64url');
-};
-
-const unsealOriginToken = (token) => {
-  try {
-    const raw = Buffer.from(String(token || ''), 'base64url');
-    if (raw.length < 29) return null;
-    const iv = raw.subarray(0, 12);
-    const tag = raw.subarray(12, 28);
-    const encrypted = raw.subarray(28);
-    const decipher = crypto.createDecipheriv('aes-256-gcm', TOKEN_KEY, iv);
-    decipher.setAuthTag(tag);
-    const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8');
-    const parsed = JSON.parse(decrypted);
-    const urlObj = new URL(String(parsed?.origin || ''));
-    if (urlObj.protocol !== 'https:' || isPrivateOrLoopbackHost(urlObj.hostname)) return null;
-    if (parsed.exp && Date.now() > parsed.exp) return null;
-    return { origin: urlObj.origin, referer: String(parsed.referer || `${urlObj.origin}/`) };
-  } catch {
-    return null;
-  }
-};
 
 const rewriteVidsrcEmbedHtml = (rawHtml) => {
   let html = String(rawHtml || '');
@@ -392,264 +340,9 @@ router.get('/servers', async (req, res) => {
   }
 });
 
-const sanitizeProxiedHtml = (rawHtml, upstreamUrl, pxBase, origin) => {
-  let html = String(rawHtml || '');
-  const parsedUrl = new URL(upstreamUrl);
-
-  if (origin === OLLY_ORIGIN) {
-    html = rewriteBackupEmbedHtml(html, `${parsedUrl.pathname}${parsedUrl.search}`);
-  } else if (origin === VIDSRC_ORIGIN) {
-    html = rewriteVidsrcEmbedHtml(html);
-  }
-
-  // Strip known ad/popup/anti-sandbox/tracker scripts and document.write ad injectors before Brave filter pass
-  html = html.replace(
-    /<script\b[^>]*\bsrc=(["'])[^"']*(?:\/assets\/(?:sbx|adcheck|disable-devtool)\.js|\/adcheck\.js|\/disable-devtool\.js|\/embed\/[0-9a-f]{24,}\.js|\/player\/p-k4hMGBCC\.js|histats\.com|hafisquilts\.click|createlouisville\.org|tagivi\.com|stats\.vidbolt\.(?:pro|xyz))[^"']*\1[^>]*>\s*<\/script>/gi,
-    ''
-  );
-  html = html.replace(
-    /document\.write(?:ln)?\s*\([^)]*(?:\/embed\/[0-9a-f]{24,}\.js|adcheck\.js|disable-devtool|hafisquilts|createlouisville|tagivi|histats)[^)]*\)\s*;?/gi,
-    ''
-  );
-  html = html.replace(/<script\b[^>]*>[\s\S]*?var KEYS=\{KeyI:1,KeyJ:1,KeyC:1\}[\s\S]*?<\/script>/gi, '');
-  html = html.replace(/<meta\b[^>]*http-equiv=(["'])Content-Security-Policy\1[^>]*>/gi, '');
-  // Preserve full same-origin /api/stream/px/<token>/... path in browser Referer headers
-  html = html.replace(
-    /<meta\b[^>]*name=(["'])referrer\1[^>]*>/gi,
-    '<meta name="referrer" content="same-origin">'
-  );
-
-  // Rewrite nested vidsrc.sh / stream iframes to run through our sanitizing proxy
-  html = html.replace(
-    /(<iframe\b[^>]*\bsrc=)(["'])(https:\/\/[^"']+)\2/gi,
-    (full, prefix, quote, srcUrl) => {
-      try {
-        const u = new URL(srcUrl);
-        if (checkRequestWithBrave(u.href, upstreamUrl, 'sub_frame').match) return '';
-        if (u.origin === VIDSRC_INNER_ORIGIN || u.origin === VIDSRC_ORIGIN || u.origin === VIDBOLT_ORIGIN) {
-          const innerToken = sealOriginToken(u.origin, upstreamUrl);
-          return `${prefix}${quote}/api/stream/px/${innerToken}${u.pathname}${u.search}${quote}`;
-        }
-      } catch {
-        // leave untouched
-      }
-      return full;
-    }
-  );
-
-  html = stripHtmlWithBraveEngine(html, upstreamUrl);
-
-  // Route root-relative and same-origin HTML paths through /api/stream/px/:originToken/...
-  const originEscaped = origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  html = html.replace(new RegExp(`${originEscaped}\/`, 'g'), `${pxBase}/`);
-  html = html.replace(
-    /(href|src|data-api|poster)=(["'])\/(?!\/|api\/stream\/px\/)([^"']*)\2/gi,
-    `$1=$2${pxBase}/$3$2`
-  );
-  html = html.replace(
-    /"playerUrl"\s*:\s*"\/(?!\/|api\/stream\/px\/)([^"]*)"/gi,
-    `"playerUrl":"${pxBase}/$1"`
-  );
-  html = html.replace(/url\(\s*(["']?)\/(?!\/|api\/stream\/px\/)([^)"']*)\1\s*\)/gi, `url($1${pxBase}/$2$1)`);
-
-  // Inject fetch/XHR rewrite + URL shield at top of <head> so all player API calls stay proxied & clean
-  const pxShim = `<script data-sf-px="1">(function(){
-var PX=${JSON.stringify(pxBase)};
-var UP=${JSON.stringify(origin)};
-var adHostRe=/hafisquilts|createlouisville|tagivi|cohunefocused|remrevote|histats|adcheck|disable-devtool|p-k4hMGBCC|stats\.vidbolt|popunder|popads|popcash|monetag|admaven|propeller|onclk|acscdn|adsterra|exoclick|clickadu|tsyndicate|\\/[0-9a-f]{24,}\\.js/i;
-function rw(u){
-  if(typeof u!=='string')return u;
-  if(u.indexOf('/api/stream/px/')===0)return u;
-  if(u.indexOf('//')===0)u='https:'+u;
-  if(u.charAt(0)==='/')return PX+u;
-  if(u.indexOf(UP+'/')===0)return PX+u.slice(UP.length);
-  if(u===UP)return PX+'/';
-  return u;
-}
-var nf=window.fetch;
-if(typeof nf==='function'){
-  window.fetch=function(input,init){
-    var raw=typeof input==='string'?input:(input&&input.url)||'';
-    if(raw&&adHostRe.test(raw)){return Promise.resolve(new Response('',{status:204}));}
-    var next=rw(raw);
-    if(typeof input==='string'){return nf.call(this,next,init);}
-    if(input&&next!==raw){try{return nf.call(this,new Request(next,input),init);}catch(e){}}
-    return nf.call(this,input,init);
-  };
-}
-var no=XMLHttpRequest.prototype.open;
-XMLHttpRequest.prototype.open=function(m,u){
-  var args=Array.prototype.slice.call(arguments);
-  if(typeof u==='string'){
-    if(adHostRe.test(u)){this.__sfPxBlocked=true;return no.call(this,m,'about:blank');}
-    args[1]=rw(u);
-  }
-  return no.apply(this,args);
-};
-var ns=XMLHttpRequest.prototype.send;
-XMLHttpRequest.prototype.send=function(){if(this.__sfPxBlocked)return;return ns.apply(this,arguments);};
-try{
-  var dw=document.write.bind(document);
-  document.write=function(){
-    var s=Array.prototype.join.call(arguments,'');
-    if(adHostRe.test(s))return;
-    return dw(s);
-  };
-  var dwl=document.writeln.bind(document);
-  document.writeln=function(){
-    var s=Array.prototype.join.call(arguments,'');
-    if(adHostRe.test(s))return;
-    return dwl(s);
-  };
-}catch(e){}
-try{
-  var sd=Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype,'src');
-  if(sd&&sd.set){
-    Object.defineProperty(HTMLScriptElement.prototype,'src',{
-      get:sd.get,
-      set:function(v){
-        if(typeof v==='string'&&adHostRe.test(v))return;
-        return sd.set.call(this,rw(v));
-      },
-      configurable:true
-    });
-  }
-}catch(e){}
-})();</script>`;
-
-  if (/<head[^>]*>/i.test(html)) {
-    html = html.replace(/<head([^>]*)>/i, `<head$1>\n${pxShim}`);
-  } else {
-    html = `${pxShim}\n${html}`;
-  }
-
-  return html;
-};
-
-const handleProxiedRequest = async (req, res) => {
-  const sealed = unsealOriginToken(req.params.originToken);
-  if (!sealed) {
-    return res
-      .status(404)
-      .send('<!doctype html><html><body style="background:#000;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">Stream session expired. Please refresh the player.</body></html>');
-  }
-
-  const subPath = `/${String(req.params[0] || '').replace(/^\/+/, '')}`;
-  const qIdx = req.originalUrl.indexOf('?');
-  const search = qIdx >= 0 ? req.originalUrl.slice(qIdx) : '';
-  const upstreamUrlObj = new URL(`${subPath}${search}`, sealed.origin);
-  if (upstreamUrlObj.origin !== sealed.origin) {
-    return res.status(400).send('Invalid stream path.');
-  }
-  const upstreamUrl = upstreamUrlObj.href;
-  const pxBase = `/api/stream/px/${req.params.originToken}`;
-
-  if (checkRequestWithBrave(upstreamUrl, sealed.referer || sealed.origin, 'script').match) {
-    if (/\.js(?:\?|$)/i.test(subPath)) {
-      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
-      return res.status(200).send('/* blocked by StreamFlix Shields */');
-    }
-    return res.status(204).end();
-  }
-
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('Referrer-Policy', 'same-origin');
-  res.removeHeader('X-Frame-Options');
-
-  try {
-    let upstreamReferer = sealed.referer || `${sealed.origin}/`;
-    let matchedSelfPrefix = false;
-    const browserRef = String(req.headers.referer || '');
-    if (browserRef) {
-      try {
-        const refUrl = new URL(browserRef);
-        const selfPrefix = `/api/stream/px/${req.params.originToken}`;
-        if (refUrl.pathname.startsWith(selfPrefix)) {
-          const refTail = refUrl.pathname.slice(selfPrefix.length) || '/';
-          upstreamReferer = `${sealed.origin}${refTail}${refUrl.search}`;
-          matchedSelfPrefix = true;
-        }
-      } catch {
-        // Ignore malformed referer
-      }
-    }
-    if (!matchedSelfPrefix && /^\/embed\/(?:player|iframe_player)\//i.test(subPath)) {
-      upstreamReferer = `${sealed.origin}/`;
-    }
-
-    const reqHeaders = {
-      'User-Agent': CHROME_UA,
-      Accept: req.headers.accept || '*/*',
-      Referer: upstreamReferer,
-    };
-    const isBodyMethod = req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH';
-    if (isBodyMethod && req.headers['content-type']) {
-      reqHeaders['Content-Type'] = req.headers['content-type'];
-    }
-
-    const upstreamRes = await axios({
-      method: req.method,
-      url: upstreamUrl,
-      headers: reqHeaders,
-      data: isBodyMethod ? req.body : undefined,
-      responseType: 'arraybuffer',
-      timeout: 10000,
-      maxRedirects: 5,
-      validateStatus: (s) => s >= 200 && s < 500,
-    });
-
-    const contentType = String(upstreamRes.headers['content-type'] || 'application/octet-stream');
-    const lowerType = contentType.toLowerCase();
-
-    if (lowerType.includes('text/html')) {
-      const cleanHtml = sanitizeProxiedHtml(
-        Buffer.from(upstreamRes.data).toString('utf8'),
-        upstreamUrl,
-        pxBase,
-        sealed.origin
-      );
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.status(upstreamRes.status).send(cleanHtml);
-    }
-
-    if (lowerType.includes('text/css')) {
-      let css = Buffer.from(upstreamRes.data).toString('utf8');
-      css = css.replace(/url\(\s*(["']?)\/(?!\/|api\/stream\/px\/)([^)"']*)\1\s*\)/gi, `url($1${pxBase}/$2$1)`);
-      res.setHeader('Content-Type', 'text/css; charset=utf-8');
-      return res.status(upstreamRes.status).send(css);
-    }
-
-    if (lowerType.includes('application/json') || subPath.endsWith('vs_src.php')) {
-      const text = Buffer.from(upstreamRes.data).toString('utf8');
-      try {
-        const parsedJson = JSON.parse(text);
-        if (parsedJson && typeof parsedJson.src === 'string' && /^https:\/\//i.test(parsedJson.src)) {
-          const nextUrl = new URL(parsedJson.src);
-          if (!isPrivateOrLoopbackHost(nextUrl.hostname)) {
-            const nextToken = sealOriginToken(nextUrl.origin, upstreamUrl);
-            parsedJson.src = `/api/stream/px/${nextToken}${nextUrl.pathname}${nextUrl.search}`;
-          }
-        }
-        res.setHeader('Content-Type', 'application/json; charset=utf-8');
-        return res.status(upstreamRes.status).send(JSON.stringify(parsedJson));
-      } catch {
-        // Fall through if response isn't valid JSON
-      }
-    }
-
-    res.setHeader('Content-Type', contentType);
-    return res.status(upstreamRes.status).send(Buffer.from(upstreamRes.data));
-  } catch (err) {
-    console.error('[Stream PX] Upstream proxy failed:', err.message);
-    return res.status(502).send('Stream proxy temporarily unavailable.');
-  }
-};
-
-router.all('/px/:originToken', handleProxiedRequest);
-router.all('/px/:originToken/*', handleProxiedRequest);
-
 // GET /api/stream/embed/:token
-// Unseals opaque encrypted token server-side and routes HTML-sanitizable players through /px
+// Unseals opaque encrypted token server-side and serves stripped wrapper HTML or redirects directly
+// to the native player origin so Turnstile, Cloudflare WAF, and IP-bound stream tokens verify cleanly.
 router.get('/embed/:token', async (req, res) => {
   const targetUrl = unsealEmbedUrl(req.params.token);
   if (!targetUrl) {
@@ -664,35 +357,32 @@ router.get('/embed/:token', async (req, res) => {
 
   try {
     const parsed = new URL(targetUrl);
-    if (parsed.origin === VIDSRC_ORIGIN) {
+    if (parsed.origin === OLLY_ORIGIN || parsed.origin === VIDSRC_ORIGIN) {
       const resp = await axios.get(targetUrl, {
         timeout: 8000,
-        headers: { 'User-Agent': CHROME_UA, Accept: 'text/html,application/xhtml+xml' },
+        headers: {
+          'User-Agent': CHROME_UA,
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        },
         responseType: 'text',
       });
-      if (resp.status >= 200 && resp.status < 300 && typeof resp.data === 'string') {
-        const innerMatch = resp.data.match(/<iframe[^>]+src=["'](https:\/\/[^"']+)["']/i);
-        if (innerMatch?.[1]) {
-          const innerUrl = new URL(innerMatch[1]);
-          if (!isPrivateOrLoopbackHost(innerUrl.hostname)) {
-            const token = sealOriginToken(innerUrl.origin, targetUrl);
-            return res.redirect(302, `/api/stream/px/${token}${innerUrl.pathname}${innerUrl.search}`);
-          }
-        }
+      if (
+        resp.status >= 200 &&
+        resp.status < 300 &&
+        typeof resp.data === 'string' &&
+        resp.data.toLowerCase().includes('<html')
+      ) {
+        const rewritten =
+          parsed.origin === OLLY_ORIGIN
+            ? rewriteBackupEmbedHtml(resp.data, `${parsed.pathname}${parsed.search}`)
+            : rewriteVidsrcEmbedHtml(resp.data);
+        const cleanHtml = stripHtmlWithBraveEngine(rewritten, targetUrl);
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        return res.status(200).send(cleanHtml);
       }
     }
-
-    if (
-      parsed.origin === OLLY_ORIGIN ||
-      parsed.origin === VIDSRC_ORIGIN ||
-      parsed.origin === VIDSRC_INNER_ORIGIN ||
-      parsed.origin === VIDBOLT_ORIGIN
-    ) {
-      const token = sealOriginToken(parsed.origin, `${parsed.origin}/`);
-      return res.redirect(302, `/api/stream/px/${token}${parsed.pathname}${parsed.search}`);
-    }
   } catch {
-    // Fall through to clean redirect
+    // Fall through to clean redirect if upstream HTML fetch fails
   }
 
   return res.redirect(302, targetUrl);
